@@ -5,9 +5,11 @@ import CustomerDetailsForm from '@/components/dashboard/CustomerDetailsForm';
 import ServiceSitesSection from '@/components/dashboard/ServiceSitesSection';
 import CustomerJobLogTable from '@/components/dashboard/CustomerJobLogTable';
 import CustomerInvoicesTable from '@/components/dashboard/CustomerInvoicesTable';
+import CustomerPhotosGallery from '@/components/dashboard/CustomerPhotosGallery';
 import DeleteCustomerModal from '@/components/dashboard/DeleteCustomerModal';
+import type { CustomerPhotoFolder, CustomerPhotoItem } from '@/lib/customerPhotos';
 
-export type CustomerTabId = 'client-details' | 'jobs-log' | 'invoice';
+export type CustomerTabId = 'client-details' | 'jobs-log' | 'invoice' | 'photos';
 
 interface Property {
   id: string;
@@ -34,6 +36,8 @@ interface CustomerDetailTabsProps {
   properties: Property[];
   customerJobs: any[];
   invoices: any[];
+  initialPhotoFolders?: CustomerPhotoFolder[];
+  initialPhotos?: CustomerPhotoItem[];
   orgTaxRatePercent?: number;
 }
 
@@ -45,6 +49,8 @@ export default function CustomerDetailTabs({
   properties,
   customerJobs,
   invoices,
+  initialPhotoFolders = [],
+  initialPhotos = [],
   orgTaxRatePercent = 0,
 }: CustomerDetailTabsProps) {
   const isEs = locale.toLowerCase().startsWith('es');
@@ -52,6 +58,7 @@ export default function CustomerDetailTabs({
   const normalizeInitialTab = (tab?: string): CustomerTabId => {
     if (tab === 'jobs-log' || tab === 'jobs') return 'jobs-log';
     if (tab === 'invoice' || tab === 'invoices') return 'invoice';
+    if (tab === 'photos' || tab === 'gallery') return 'photos';
     return 'client-details';
   };
 
@@ -82,6 +89,10 @@ export default function CustomerDetailTabs({
     {
       id: 'invoice',
       label: isEs ? 'Facturas' : 'Invoice',
+    },
+    {
+      id: 'photos',
+      label: isEs ? 'Fotos de Jobs' : 'Job Photos',
     },
   ];
 
@@ -185,6 +196,27 @@ export default function CustomerDetailTabs({
               customerEmail={customer?.email || null}
               locale={locale}
               orgTaxRatePercent={orgTaxRatePercent}
+            />
+          </div>
+        </div>
+
+        {/* Tab 4: Job Photos */}
+        <div className={activeTab === 'photos' ? 'block' : 'hidden'}>
+          <div
+            id="tabpanel-photos"
+            role="tabpanel"
+            aria-labelledby="tab-photos"
+          >
+            <CustomerPhotosGallery
+              customerId={customerId}
+              locale={locale}
+              initialFolders={initialPhotoFolders}
+              initialPhotos={initialPhotos}
+              customerJobs={(customerJobs || []).map((job) => ({
+                id: job.id,
+                job_type: job.job_type,
+                scheduled_date: job.scheduled_date ?? null,
+              }))}
             />
           </div>
         </div>

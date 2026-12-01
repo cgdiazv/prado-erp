@@ -337,7 +337,7 @@ export async function loadCustomMaterialsCatalog(
       .from('audit_logs')
       .select('metadata')
       .eq('organization_id', organizationId)
-      .eq('action', AUDIT_ACTION_MATERIALS_CATALOG)
+      .eq('event_type', AUDIT_ACTION_MATERIALS_CATALOG)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -380,15 +380,13 @@ export async function saveCustomMaterialsCatalog(
     .from('audit_logs')
     .delete()
     .eq('organization_id', organizationId)
-    .eq('action', AUDIT_ACTION_MATERIALS_CATALOG);
+    .eq('event_type', AUDIT_ACTION_MATERIALS_CATALOG);
 
   const { error: logErr } = await supabaseAdmin.from('audit_logs').insert([
     {
       organization_id: organizationId,
       actor_user_id: userId,
-      action: AUDIT_ACTION_MATERIALS_CATALOG,
-      entity_type: 'organization',
-      entity_id: organizationId,
+      event_type: AUDIT_ACTION_MATERIALS_CATALOG,
       metadata: { items: sanitized },
     },
   ]);

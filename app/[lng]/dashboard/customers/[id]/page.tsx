@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabaseServer';
+import { createAdminClient } from '@/lib/supabaseAdmin';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import CustomerDetailTabs from '@/components/dashboard/CustomerDetailTabs';
@@ -6,6 +7,7 @@ import CustomerEmailModal from '@/components/dashboard/CustomerEmailModal';
 import { hasDashboardModuleAccess } from '@/lib/dashboardRolePermissions';
 import { getTranslations } from '@/lib/translations';
 import { getUserOrganization } from '@/lib/organization';
+import { loadCustomerPhotosBundle } from '@/lib/customerPhotos';
 
 interface CustomerPageProps {
   params: Promise<{ id: string; lng?: string }> | { id: string; lng?: string };
@@ -41,18 +43,21 @@ export default async function CustomerDetailPage({ params, searchParams }: Custo
   }
 
   // 3. Fetch all components securely isolated to this customer's profile scope
+  const adminClient = createAdminClient();
   const [
     { data: customer },
     { data: properties },
     { data: invoices },
-    { data: jobs }
+    { data: jobs },
+    photosBundle,
   ] = await Promise.all([
     supabase.from('customers').select('*').eq('id', customerId).single(),
     supabase.from('properties').select('*').eq('customer_id', customerId),
     supabase.from('invoices').select('*').eq('customer_id', customerId).order('created_at', { ascending: false }),
     supabase.from('jobs')
       .select('*, properties(customer_id, street_address)')
-      .order('scheduled_date', { ascending: false })
+      .order('scheduled_date', { ascending: false }),
+    loadCustomerPhotosBundle(adminClient, org.id, customerId),
   ]);
 
   // Filter out jobs that only belong to this customer's distinct properties
@@ -130,7 +135,7 @@ export default async function CustomerDetailPage({ params, searchParams }: Custo
           </div>
         </header>
 
-        {/* Horizontal Sub-tabs (Customer Details | Jobs Log | Invoice) */}
+        {/* Horizontal Sub-tabs (Customer Details | Jobs Log | Invoice | Photos) */}
         <CustomerDetailTabs
           customerId={customerId}
           locale={locale}
@@ -139,6 +144,8 @@ export default async function CustomerDetailPage({ params, searchParams }: Custo
           properties={properties || []}
           customerJobs={customerJobs}
           invoices={invoices || []}
+          initialPhotoFolders={photosBundle.folders}
+          initialPhotos={photosBundle.photos}
           orgTaxRatePercent={Number(org.invoice_tax_rate_percent ?? 0)}
         />
       </div>

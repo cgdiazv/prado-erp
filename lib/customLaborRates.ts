@@ -61,7 +61,7 @@ export async function loadCustomLaborRates(
       .from('audit_logs')
       .select('metadata')
       .eq('organization_id', organizationId)
-      .eq('action', AUDIT_ACTION_CUSTOM_LABOR)
+      .eq('event_type', AUDIT_ACTION_CUSTOM_LABOR)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -105,15 +105,13 @@ export async function saveCustomLaborRates(
     .from('audit_logs')
     .delete()
     .eq('organization_id', organizationId)
-    .eq('action', AUDIT_ACTION_CUSTOM_LABOR);
+    .eq('event_type', AUDIT_ACTION_CUSTOM_LABOR);
 
   const { error: logErr } = await supabaseAdmin.from('audit_logs').insert([
     {
       organization_id: organizationId,
       actor_user_id: userId,
-      action: AUDIT_ACTION_CUSTOM_LABOR,
-      entity_type: 'organization',
-      entity_id: organizationId,
+      event_type: AUDIT_ACTION_CUSTOM_LABOR,
       metadata: { rates: sanitized },
     },
   ]);
