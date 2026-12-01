@@ -35,6 +35,10 @@ interface CustomerPhotosGalleryProps {
 
 type SelectedView = 'all' | 'unfiled' | string;
 
+const MAX_FILES_PER_SELECTION = 10;
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4MB per image (stays under Vercel's 4.5MB request cap)
+const MAX_BATCH_BYTES = 4 * 1024 * 1024; // 4MB max total payload per HTTP request
+
 export default function CustomerPhotosGallery({
   customerId,
   locale = 'en',
@@ -65,6 +69,7 @@ export default function CustomerPhotosGallery({
   // Upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -235,46 +240,123 @@ export default function CustomerPhotosGallery({
     const files = Array.from(fileList).filter((f) => f.size > 0);
     if (files.length === 0) return;
 
-    setIsUploading(true);
-    setFeedback(null);
-    try {
-      const formData = new FormData();
-      if (activeFolder) {
-        formData.set('folderId', activeFolder.id);
+    if (files.length > MAX_FILES_PER_SELECTION) {
+      showToast(
+        'error',
+        isEs
+          ? `Puedes subir hasta ${MAX_FILES_PER_SELECTION} fotos a la vez.`
+          : `You can upload up to ${MAX_FILES_PER_SELECTION} photos at a time.`
+      );
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
       }
-      for (const file of files) {
-        formData.append('files', file);
+      return;
+    }
+
+    const oversizedFiles = files.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+    const validFiles = files.filter((f) => f.size <= MAX_FILE_SIZE_BYTES);
+
+    if (validFiles.length === 0) {
+      showToast(
+        'error',
+        isEs
+          ? 'Cada imagen debe pesar máximo 4MB.'
+          : 'Each image must be 4MB or smaller.'
+      );
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      return;
+    }
+
+    // Group valid files into batches <= 4MB each so no single request exceeds Vercel's 4.5MB limit
+    const batches: File[][] = [];
+    let currentBatch: File[] = [];
+    let currentBatchBytes = 0;
+
+    for (const file of validFiles) {
+      if (currentBatch.length > 0 && currentBatchBytes + file.size > MAX_BATCH_BYTES) {
+        batches.push(currentBatch);
+        currentBatch = [];
+        currentBatchBytes = 0;
+      }
+      currentBatch.push(file);
+      currentBatchBytes += file.size;
+    }
+    if (currentBatch.length > 0) {
+      batches.push(currentBatch);
+    }
+
+    setIsUploading(true);
+    setUploadProgress({ completed: 0, total: validFiles.length });
+    setFeedback(null);
+
+    let totalUploadedCount = 0;
+    let totalProcessedCount = 0;
+    const skippedReasons: string[] = oversizedFiles.map((f) => `${f.name}: exceeds 4MB limit`);
+    let lastError: string | null = null;
+
+    try {
+      for (const batch of batches) {
+        const formData = new FormData();
+        if (activeFolder) {
+          formData.set('folderId', activeFolder.id);
+        }
+        for (const file of batch) {
+          formData.append('files', file);
+        }
+
+        const res = await fetch(`/api/customers/${customerId}/photos`, {
+          method: 'POST',
+          body: formData,
+        });
+        const data = await res.json().catch(() => null);
+
+        totalProcessedCount += batch.length;
+        setUploadProgress({ completed: totalProcessedCount, total: validFiles.length });
+
+        if (!res.ok) {
+          lastError =
+            res.status === 413
+              ? isEs
+                ? 'El tamaño del lote superó el límite de 4MB por solicitud.'
+                : 'Upload payload exceeded the 4MB per-request limit.'
+              : data?.error || (isEs ? 'No se pudieron subir las fotos.' : 'Failed to upload photos.');
+          skippedReasons.push(...batch.map((f) => f.name));
+          continue;
+        }
+
+        const uploaded = (data?.photos || []) as CustomerPhotoItem[];
+        if (uploaded.length > 0) {
+          totalUploadedCount += uploaded.length;
+          setPhotos((prev) => [...uploaded, ...prev]);
+        }
+
+        if (Array.isArray(data?.warnings) && data.warnings.length > 0) {
+          skippedReasons.push(...data.warnings);
+        }
       }
 
-      const res = await fetch(`/api/customers/${customerId}/photos`, {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast('error', data?.error || (isEs ? 'No se pudieron subir las fotos.' : 'Failed to upload photos.'));
+      if (totalUploadedCount === 0) {
+        showToast('error', lastError || (isEs ? 'No se pudieron subir las fotos.' : 'Failed to upload photos.'));
         return;
       }
 
-      const uploaded = (data?.photos || []) as CustomerPhotoItem[];
-      if (uploaded.length > 0) {
-        setPhotos((prev) => [...uploaded, ...prev]);
-      }
-
       const warnText =
-        Array.isArray(data?.warnings) && data.warnings.length > 0
-          ? ` (${data.warnings.length} ${isEs ? 'omitidas' : 'skipped'})`
+        skippedReasons.length > 0
+          ? ` (${skippedReasons.length} ${isEs ? 'omitidas' : 'skipped'})`
           : '';
       showToast(
         'success',
         isEs
-          ? `${uploaded.length} ${uploaded.length === 1 ? 'imagen subida' : 'imágenes subidas'}${warnText}.`
-          : `Uploaded ${uploaded.length} ${uploaded.length === 1 ? 'photo' : 'photos'}${warnText}.`
+          ? `${totalUploadedCount} ${totalUploadedCount === 1 ? 'imagen subida' : 'imágenes subidas'}${warnText}.`
+          : `Uploaded ${totalUploadedCount} ${totalUploadedCount === 1 ? 'photo' : 'photos'}${warnText}.`
       );
     } catch {
       showToast('error', isEs ? 'Error de red al subir imágenes.' : 'Network error uploading photos.');
     } finally {
       setIsUploading(false);
+      setUploadProgress(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
@@ -665,11 +747,11 @@ export default function CustomerPhotosGallery({
               <p className="text-xs text-slate-500 mt-0.5">
                 {activeFolder
                   ? isEs
-                    ? `Las imágenes que subas aquí se guardarán en "${activeFolder.name}".`
-                    : `Images uploaded here will be saved directly into "${activeFolder.name}".`
+                    ? `Las imágenes que subas aquí se guardarán en "${activeFolder.name}". Hasta ${MAX_FILES_PER_SELECTION} fotos por carga (máximo 4MB cada una).`
+                    : `Images uploaded here will be saved directly into "${activeFolder.name}". Up to ${MAX_FILES_PER_SELECTION} photos per upload (4MB max each).`
                   : isEs
-                  ? 'Sube fotos de trabajos terminados o selecciona una carpeta a la izquierda para organizarlas.'
-                  : 'Upload photos of completed jobs, or pick a folder on the left to organize by job.'}
+                  ? `Sube fotos de trabajos terminados o selecciona una carpeta a la izquierda para organizarlas. Hasta ${MAX_FILES_PER_SELECTION} fotos por carga (máximo 4MB cada una).`
+                  : `Upload photos of completed jobs, or pick a folder on the left to organize by job. Up to ${MAX_FILES_PER_SELECTION} photos per upload (4MB max each).`}
               </p>
             </div>
 
@@ -695,7 +777,15 @@ export default function CustomerPhotosGallery({
                 {isUploading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>{isEs ? 'Subiendo...' : 'Uploading...'}</span>
+                    <span>
+                      {uploadProgress && uploadProgress.total > 1
+                        ? isEs
+                          ? `Subiendo (${uploadProgress.completed}/${uploadProgress.total})...`
+                          : `Uploading (${uploadProgress.completed}/${uploadProgress.total})...`
+                        : isEs
+                        ? 'Subiendo...'
+                        : 'Uploading...'}
+                    </span>
                   </>
                 ) : (
                   <>
@@ -728,8 +818,8 @@ export default function CustomerPhotosGallery({
                 </p>
                 <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
                   {isEs
-                    ? 'Arrastra y suelta tus imágenes aquí o haz clic para seleccionar varias fotos (PNG, JPG, WEBP, HEIC hasta 10MB cada una).'
-                    : 'Drag and drop images here or click to browse multiple photos (PNG, JPG, WEBP, HEIC up to 10MB each).'}
+                    ? `Arrastra y suelta tus imágenes aquí o haz clic para seleccionar hasta ${MAX_FILES_PER_SELECTION} fotos a la vez (PNG, JPG, WEBP, HEIC hasta 4MB cada una).`
+                    : `Drag and drop images here or click to browse up to ${MAX_FILES_PER_SELECTION} photos at a time (PNG, JPG, WEBP, HEIC up to 4MB each).`}
                 </p>
               </div>
             ) : (

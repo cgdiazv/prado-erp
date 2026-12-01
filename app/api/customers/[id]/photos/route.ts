@@ -11,7 +11,9 @@ import {
   deleteCustomerPhoto,
 } from '@/lib/customerPhotos';
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB per image
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4MB per image (stays under Vercel's 4.5MB request cap)
+const MAX_TOTAL_REQUEST_BYTES = 4 * 1024 * 1024; // 4MB total payload per request
+const MAX_FILES_PER_REQUEST = 10;
 const ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'avif']);
 
 async function authorizeCustomerAccess(customerId: string) {
@@ -88,6 +90,21 @@ export async function POST(
       return NextResponse.json({ error: 'Please select at least one image to upload.' }, { status: 400 });
     }
 
+    if (fileEntries.length > MAX_FILES_PER_REQUEST) {
+      return NextResponse.json(
+        { error: `You can upload up to ${MAX_FILES_PER_REQUEST} images per request.` },
+        { status: 400 }
+      );
+    }
+
+    const totalRequestBytes = fileEntries.reduce((sum, file) => sum + file.size, 0);
+    if (totalRequestBytes > MAX_TOTAL_REQUEST_BYTES) {
+      return NextResponse.json(
+        { error: 'Total upload size exceeds the 4MB request limit. Please upload fewer or smaller images.' },
+        { status: 413 }
+      );
+    }
+
     const bucket = await ensureCustomerPhotosBucket(auth.adminClient);
     const uploadedItems: Array<{
       folderId: string | null;
@@ -112,7 +129,7 @@ export async function POST(
       }
 
       if (file.size > MAX_FILE_SIZE_BYTES) {
-        skippedErrors.push(`${file.name}: exceeds 10MB limit`);
+        skippedErrors.push(`${file.name}: exceeds 4MB limit`);
         continue;
       }
 
