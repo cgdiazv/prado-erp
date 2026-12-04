@@ -18,6 +18,7 @@ import {
   Images,
 } from 'lucide-react';
 import type { CustomerPhotoFolder, CustomerPhotoItem } from '@/lib/customerPhotos';
+import { compressImageToMaxBytes } from '@/lib/clientImageCompress';
 
 interface CustomerJobOption {
   id: string;
@@ -69,6 +70,7 @@ export default function CustomerPhotosGallery({
   // Upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isOptimizing, setIsOptimizing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -253,50 +255,65 @@ export default function CustomerPhotosGallery({
       return;
     }
 
-    const oversizedFiles = files.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
-    const validFiles = files.filter((f) => f.size <= MAX_FILE_SIZE_BYTES);
-
-    if (validFiles.length === 0) {
-      showToast(
-        'error',
-        isEs
-          ? 'Cada imagen debe pesar máximo 4MB.'
-          : 'Each image must be 4MB or smaller.'
-      );
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-      return;
-    }
-
-    // Group valid files into batches <= 4MB each so no single request exceeds Vercel's 4.5MB limit
-    const batches: File[][] = [];
-    let currentBatch: File[] = [];
-    let currentBatchBytes = 0;
-
-    for (const file of validFiles) {
-      if (currentBatch.length > 0 && currentBatchBytes + file.size > MAX_BATCH_BYTES) {
-        batches.push(currentBatch);
-        currentBatch = [];
-        currentBatchBytes = 0;
-      }
-      currentBatch.push(file);
-      currentBatchBytes += file.size;
-    }
-    if (currentBatch.length > 0) {
-      batches.push(currentBatch);
-    }
-
+    const needsOptimization = files.some((f) => f.size > MAX_FILE_SIZE_BYTES);
     setIsUploading(true);
-    setUploadProgress({ completed: 0, total: validFiles.length });
+    setIsOptimizing(needsOptimization);
     setFeedback(null);
 
     let totalUploadedCount = 0;
     let totalProcessedCount = 0;
-    const skippedReasons: string[] = oversizedFiles.map((f) => `${f.name}: exceeds 4MB limit`);
     let lastError: string | null = null;
 
     try {
+      const validFiles: File[] = [];
+      const oversizedFiles: File[] = [];
+
+      for (const file of files) {
+        const prepared =
+          file.size > MAX_FILE_SIZE_BYTES
+            ? await compressImageToMaxBytes(file, MAX_FILE_SIZE_BYTES)
+            : file;
+
+        if (prepared.size > MAX_FILE_SIZE_BYTES) {
+          oversizedFiles.push(prepared);
+        } else {
+          validFiles.push(prepared);
+        }
+      }
+
+      setIsOptimizing(false);
+
+      if (validFiles.length === 0) {
+        showToast(
+          'error',
+          isEs
+            ? 'No se pudieron comprimir las imágenes a menos de 4MB. Prueba con JPG o PNG.'
+            : 'Could not compress images under 4MB. Please try JPG or PNG.'
+        );
+        return;
+      }
+
+      // Group valid files into batches <= 4MB each so no single request exceeds Vercel's 4.5MB limit
+      const batches: File[][] = [];
+      let currentBatch: File[] = [];
+      let currentBatchBytes = 0;
+
+      for (const file of validFiles) {
+        if (currentBatch.length > 0 && currentBatchBytes + file.size > MAX_BATCH_BYTES) {
+          batches.push(currentBatch);
+          currentBatch = [];
+          currentBatchBytes = 0;
+        }
+        currentBatch.push(file);
+        currentBatchBytes += file.size;
+      }
+      if (currentBatch.length > 0) {
+        batches.push(currentBatch);
+      }
+
+      setUploadProgress({ completed: 0, total: validFiles.length });
+      const skippedReasons: string[] = oversizedFiles.map((f) => `${f.name}: exceeds 4MB limit`);
+
       for (const batch of batches) {
         const formData = new FormData();
         if (activeFolder) {
@@ -355,6 +372,7 @@ export default function CustomerPhotosGallery({
     } catch {
       showToast('error', isEs ? 'Error de red al subir imágenes.' : 'Network error uploading photos.');
     } finally {
+      setIsOptimizing(false);
       setIsUploading(false);
       setUploadProgress(null);
       if (fileInputRef.current) {
@@ -747,11 +765,11 @@ export default function CustomerPhotosGallery({
               <p className="text-xs text-slate-500 mt-0.5">
                 {activeFolder
                   ? isEs
-                    ? `Las imágenes que subas aquí se guardarán en "${activeFolder.name}". Hasta ${MAX_FILES_PER_SELECTION} fotos por carga (máximo 4MB cada una).`
-                    : `Images uploaded here will be saved directly into "${activeFolder.name}". Up to ${MAX_FILES_PER_SELECTION} photos per upload (4MB max each).`
+                    ? `Las imágenes que subas aquí se guardarán en "${activeFolder.name}". Hasta ${MAX_FILES_PER_SELECTION} fotos por carga (las fotos grandes se comprimen automáticamente).`
+                    : `Images uploaded here will be saved directly into "${activeFolder.name}". Up to ${MAX_FILES_PER_SELECTION} photos per upload (large photos are automatically compressed).`
                   : isEs
-                  ? `Sube fotos de trabajos terminados o selecciona una carpeta a la izquierda para organizarlas. Hasta ${MAX_FILES_PER_SELECTION} fotos por carga (máximo 4MB cada una).`
-                  : `Upload photos of completed jobs, or pick a folder on the left to organize by job. Up to ${MAX_FILES_PER_SELECTION} photos per upload (4MB max each).`}
+                  ? `Sube fotos de trabajos terminados o selecciona una carpeta a la izquierda para organizarlas. Hasta ${MAX_FILES_PER_SELECTION} fotos por carga (las fotos grandes se comprimen automáticamente).`
+                  : `Upload photos of completed jobs, or pick a folder on the left to organize by job. Up to ${MAX_FILES_PER_SELECTION} photos per upload (large photos are automatically compressed).`}
               </p>
             </div>
 
@@ -778,7 +796,11 @@ export default function CustomerPhotosGallery({
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     <span>
-                      {uploadProgress && uploadProgress.total > 1
+                      {isOptimizing
+                        ? isEs
+                          ? 'Optimizando fotos...'
+                          : 'Optimizing photos...'
+                        : uploadProgress && uploadProgress.total > 1
                         ? isEs
                           ? `Subiendo (${uploadProgress.completed}/${uploadProgress.total})...`
                           : `Uploading (${uploadProgress.completed}/${uploadProgress.total})...`
@@ -818,8 +840,8 @@ export default function CustomerPhotosGallery({
                 </p>
                 <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
                   {isEs
-                    ? `Arrastra y suelta tus imágenes aquí o haz clic para seleccionar hasta ${MAX_FILES_PER_SELECTION} fotos a la vez (PNG, JPG, WEBP, HEIC hasta 4MB cada una).`
-                    : `Drag and drop images here or click to browse up to ${MAX_FILES_PER_SELECTION} photos at a time (PNG, JPG, WEBP, HEIC up to 4MB each).`}
+                    ? `Arrastra y suelta tus imágenes aquí o haz clic para seleccionar hasta ${MAX_FILES_PER_SELECTION} fotos a la vez (PNG, JPG, WEBP, HEIC — las fotos mayores a 4MB se comprimen automáticamente).`
+                    : `Drag and drop images here or click to browse up to ${MAX_FILES_PER_SELECTION} photos at a time (PNG, JPG, WEBP, HEIC — photos over 4MB are automatically compressed).`}
                 </p>
               </div>
             ) : (
