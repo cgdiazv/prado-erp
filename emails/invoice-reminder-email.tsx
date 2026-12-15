@@ -21,6 +21,8 @@ export type InvoiceReminderEmailProps = {
   notes?: string | null;
 };
 
+const FONT_STACK = "'Helvetica Neue', Roboto, Helvetica, Arial, sans-serif";
+
 function formatDate(value: string | null | undefined, locale = 'en-US') {
   if (!value) return null;
   const d = new Date(value.includes('T') ? value : `${value}T00:00:00`);
@@ -64,259 +66,306 @@ export default function InvoiceReminderEmail({
   const formattedInvoiceNumber = formatDocumentNumber('invoice', invoiceNumber);
   const isOverdue = daysOverdue > 0;
   const accentColor = isOverdue ? '#dc2626' : normalizedHeaderColor;
+  const hasNotes = Boolean(notes && notes.trim());
 
   return (
-    <div style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', backgroundColor: '#f8fafc', margin: 0, padding: '24px 12px', color: '#1e293b' }}>
-      <div style={{ maxWidth: 620, margin: '0 auto', background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-
-        {/* Top Accent Band */}
-        <div style={{ background: accentColor, height: 6, width: '100%' }} />
-
-        {/* Header Section */}
-        <div style={{ padding: '24px 28px', borderBottom: '1px solid #e2e8f0' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <tbody>
-              <tr>
-                <td style={{ verticalAlign: 'middle', textAlign: 'left' }}>
-                  {organizationLogoUrl ? (
-                    <img
-                      src={organizationLogoUrl}
-                      alt={`${headerTitle} logo`}
-                      width="42"
-                      height="42"
-                      style={{ display: 'inline-block', verticalAlign: 'middle', width: 42, height: 42, marginRight: 12, objectFit: 'contain' }}
-                    />
-                  ) : null}
-                  <div style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-                    <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#0f172a', letterSpacing: '-0.02em' }}>{headerTitle}</h1>
-                    {organizationSlogan?.trim() ? (
-                      <p style={{ margin: '2px 0 0 0', fontSize: 12, color: '#64748b' }}>{organizationSlogan.trim()}</p>
-                    ) : null}
-                  </div>
-                </td>
-                <td style={{ verticalAlign: 'middle', textAlign: 'right' }}>
-                  <div style={{ display: 'inline-block', textAlign: 'right' }}>
-                    <span style={{ fontSize: 18, fontWeight: 800, color: accentColor, letterSpacing: '0.05em' }}>
-                      {isOverdue ? 'OVERDUE INVOICE' : 'PAYMENT REMINDER'}
-                    </span>
-                    {formattedInvoiceNumber ? (
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#475569', marginTop: 2 }}>
-                        # {formattedInvoiceNumber}
-                      </div>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Content Section */}
-        <div style={{ padding: '28px' }}>
-          <h2 style={{ margin: '0 0 8px 0', fontSize: 18, fontWeight: 600, color: '#0f172a' }}>
-            Hello {safeCustomerName},
-          </h2>
-          <p style={{ margin: '0 0 20px 0', fontSize: 14, lineHeight: '22px', color: '#475569' }}>
-            This is a friendly reminder from <strong>{headerTitle}</strong> regarding {formattedInvoiceNumber ? <strong>Invoice #{formattedInvoiceNumber}</strong> : 'your invoice'} for <em>{safeServiceName}</em>.
-            {isOverdue
-              ? ` Our records indicate this balance was due on ${formattedDueDate} (${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} ago) and remains outstanding.`
-              : ` This is a courtesy reminder that payment for this invoice is due on ${formattedDueDate}.`}
-          </p>
-
-          {/* Outstanding Balance Callout Banner */}
-          <div style={{ backgroundColor: isOverdue ? '#fef2f2' : '#fffbeb', border: `1px solid ${isOverdue ? '#fecaca' : '#fde68a'}`, borderRadius: 8, padding: '16px 20px', marginBottom: '24px', textAlign: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: isOverdue ? '#991b1b' : '#92400e', letterSpacing: '0.05em' }}>
-              Outstanding Balance Due
-            </span>
-            <div style={{ fontSize: 26, fontWeight: 800, color: isOverdue ? '#b91c1c' : '#b45309', marginTop: 4 }}>
-              {totalStr}
-            </div>
-            <div style={{ fontSize: 12, color: isOverdue ? '#7f1d1d' : '#78350f', marginTop: 4 }}>
-              Due Date: <strong>{formattedDueDate}</strong> {isOverdue ? `(${daysOverdue} days overdue)` : ''}
-            </div>
-          </div>
-
-          {/* Overview Box (Details) */}
-          <div style={{ background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', padding: '16px', marginBottom: '24px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <tbody>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b', width: '32%' }}>
-                    <strong>Due Date:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {formattedDueDate}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                    <strong>Status:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: isOverdue ? '#dc2626' : '#d97706', fontWeight: 700 }}>
-                    {isOverdue ? `${daysOverdue} days overdue` : 'Payment Pending'}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                    <strong>Service:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {safeServiceName}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                    <strong>Currency:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {normalizedCurrency}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Detailed Line Items Table */}
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '16px' }}>
-            <thead>
-              <tr style={{ background: '#f1f5f9' }}>
-                <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', borderTopLeftRadius: 6 }}>
-                  DESCRIPTION
-                </th>
-                <th style={{ padding: '10px 12px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', width: 50 }}>
-                  QTY
-                </th>
-                <th style={{ padding: '10px 12px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', width: 95 }}>
-                  UNIT PRICE
-                </th>
-                <th style={{ padding: '10px 12px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', width: 95, borderTopRightRadius: 6 }}>
-                  AMOUNT
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr style={{ backgroundColor: '#ffffff' }}>
-                <td style={{ padding: '12px', textAlign: 'left', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
-                    {safeServiceName}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                    Pending invoice balance
-                  </div>
-                </td>
-                <td style={{ padding: '12px', textAlign: 'center', fontSize: 13, color: '#334155', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                  1
-                </td>
-                <td style={{ padding: '12px', textAlign: 'right', fontSize: 13, color: '#334155', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                  {baseStr}
-                </td>
-                <td style={{ padding: '12px', textAlign: 'right', fontSize: 13, fontWeight: 700, color: '#0f172a', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                  {baseStr}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {/* Totals Section */}
-          <div style={{ width: '100%', marginBottom: '24px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <tbody>
-                <tr>
-                  <td style={{ width: '40%' }}></td>
-                  <td style={{ width: '60%', textAlign: 'right', padding: '6px 0' }}>
-                    <span style={{ fontSize: 13, color: '#64748b', marginRight: 16 }}>
-                      Subtotal:
-                    </span>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>
-                      {baseStr}
-                    </span>
-                  </td>
-                </tr>
-                {taxAmount > 0 ? (
+    <div style={{ fontFamily: FONT_STACK, backgroundColor: '#ffffff', margin: 0, padding: 0, color: '#262626' }}>
+      <table
+        role="presentation"
+        cellPadding={0}
+        cellSpacing={0}
+        border={0}
+        width="100%"
+        style={{ backgroundColor: '#ffffff', borderCollapse: 'collapse' }}
+      >
+        <tbody>
+          <tr>
+            <td align="center" style={{ padding: 0 }}>
+              <table
+                role="presentation"
+                cellPadding={0}
+                cellSpacing={0}
+                border={0}
+                width="100%"
+                style={{ maxWidth: 680, width: '100%', margin: '0 auto', borderCollapse: 'collapse', backgroundColor: '#ffffff' }}
+              >
+                <tbody>
+                  {/* Band 1: Brand Header & Editorial Hero (White) */}
                   <tr>
-                    <td></td>
-                    <td style={{ textAlign: 'right', padding: '6px 0' }}>
-                      <span style={{ fontSize: 13, color: '#64748b', marginRight: 16 }}>
-                        Sales Tax ({safeTaxRatePercent.toFixed(2)}%):
-                      </span>
-                      <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>
-                        {taxStr}
-                      </span>
-                    </td>
-                  </tr>
-                ) : null}
-                <tr>
-                  <td></td>
-                  <td style={{ textAlign: 'right', paddingTop: 8 }}>
-                    <div style={{ display: 'inline-block', width: '100%', boxSizing: 'border-box', border: `1.5px solid ${accentColor}`, borderRadius: 6, background: isOverdue ? '#fef2f2' : '#f0fdf4', padding: '10px 14px' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <td style={{ padding: '32px 44px 36px 44px', backgroundColor: '#ffffff' }}>
+                      <table
+                        role="presentation"
+                        cellPadding={0}
+                        cellSpacing={0}
+                        border={0}
+                        width="100%"
+                        style={{ borderCollapse: 'collapse', borderBottom: '1px solid #EAECEF' }}
+                      >
                         <tbody>
                           <tr>
-                            <td style={{ textAlign: 'left', fontSize: 14, fontWeight: 800, color: accentColor, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                              TOTAL DUE:
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'left' }}>
+                              {organizationLogoUrl ? (
+                                <img
+                                  src={organizationLogoUrl}
+                                  alt={`${headerTitle} logo`}
+                                  width="38"
+                                  height="38"
+                                  style={{
+                                    display: 'inline-block',
+                                    verticalAlign: 'middle',
+                                    width: 38,
+                                    height: 38,
+                                    marginRight: 12,
+                                    objectFit: 'contain',
+                                  }}
+                                />
+                              ) : null}
+                              <div style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+                                <div style={{ fontSize: 18, fontWeight: 700, color: '#111111', letterSpacing: '-0.3px', lineHeight: '22px' }}>
+                                  {headerTitle}
+                                </div>
+                                {organizationSlogan?.trim() ? (
+                                  <div style={{ fontSize: 12, color: '#676C74', marginTop: 2 }}>
+                                    {organizationSlogan.trim()}
+                                  </div>
+                                ) : null}
+                              </div>
                             </td>
-                            <td style={{ textAlign: 'right', fontSize: 17, fontWeight: 800, color: accentColor }}>
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'right' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: accentColor, textTransform: 'uppercase', letterSpacing: '1.2px' }}>
+                                {isOverdue ? 'OVERDUE INVOICE' : 'PAYMENT REMINDER'}
+                              </div>
+                              {formattedInvoiceNumber ? (
+                                <div style={{ fontSize: 13, fontWeight: 600, color: '#5C626B', marginTop: 3 }}>
+                                  #{formattedInvoiceNumber}
+                                </div>
+                              ) : null}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+
+                      <h1 style={{ margin: '32px 0 14px 0', fontSize: 30, lineHeight: '38px', fontWeight: 400, color: '#111111', letterSpacing: '-0.7px' }}>
+                        {isOverdue ? 'Your invoice is past due.' : 'A friendly payment reminder.'}
+                      </h1>
+                      <div style={{ width: 24, height: 2, backgroundColor: accentColor, marginBottom: 20 }} />
+                      <p style={{ margin: '0 0 8px 0', fontSize: 15, lineHeight: '24px', color: '#111111', fontWeight: 600 }}>
+                        Hello {safeCustomerName},
+                      </p>
+                      <p style={{ margin: 0, fontSize: 15, lineHeight: '24px', color: '#3C4043' }}>
+                        This is a reminder from <strong>{headerTitle}</strong> regarding{' '}
+                        {formattedInvoiceNumber ? <strong>Invoice #{formattedInvoiceNumber}</strong> : 'your invoice'} for{' '}
+                        <em>{safeServiceName}</em>.
+                        {isOverdue
+                          ? ` Our records indicate this balance was due on ${formattedDueDate} (${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} ago) and remains outstanding.`
+                          : ` This is a courtesy reminder that payment for this invoice is due on ${formattedDueDate}.`}
+                      </p>
+                    </td>
+                  </tr>
+
+                  {/* Band 2: Outstanding Balance & CTA (Deep Midnight #1E2235) */}
+                  <tr>
+                    <td style={{ padding: '32px 44px', backgroundColor: '#1E2235' }}>
+                      <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse' }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ verticalAlign: 'middle', textAlign: 'left' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: isOverdue ? '#FCA5A5' : '#6AE5A3', textTransform: 'uppercase', letterSpacing: '1.2px', marginBottom: 6 }}>
+                                Outstanding Balance Due
+                              </div>
+                              <div style={{ fontSize: 34, lineHeight: '40px', fontWeight: 400, color: '#ffffff', letterSpacing: '-0.8px' }}>
+                                {totalStr}
+                              </div>
+                              <div style={{ fontSize: 13, color: '#D8DEE9', marginTop: 6 }}>
+                                Due Date: <strong style={{ color: '#ffffff' }}>{formattedDueDate}</strong>
+                                {isOverdue ? ` (${daysOverdue} ${daysOverdue === 1 ? 'day' : 'days'} overdue)` : ''}
+                              </div>
+                            </td>
+                            {paymentUrl ? (
+                              <td style={{ verticalAlign: 'middle', textAlign: 'right' }}>
+                                <a
+                                  href={paymentUrl}
+                                  style={{
+                                    display: 'inline-block',
+                                    backgroundColor: accentColor,
+                                    color: '#ffffff',
+                                    textDecoration: 'none',
+                                    fontWeight: 600,
+                                    fontSize: 14,
+                                    padding: '13px 26px',
+                                    borderRadius: 3,
+                                    letterSpacing: '0.2px',
+                                  }}
+                                >
+                                  Pay Balance Online &rarr;
+                                </a>
+                              </td>
+                            ) : null}
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+
+                  {/* Band 3: Overview Details (Soft Off-White #F9F9F9) */}
+                  <tr>
+                    <td style={{ padding: '24px 44px', backgroundColor: '#F9F9F9' }}>
+                      <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse', fontSize: 14 }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ padding: '7px 12px 7px 0', color: '#676C74', width: '34%', borderBottom: '1px solid #EAECEF' }}>
+                              Due Date
+                            </td>
+                            <td style={{ padding: '7px 0', color: '#111111', fontWeight: 600, borderBottom: '1px solid #EAECEF' }}>
+                              {formattedDueDate}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '7px 12px 7px 0', color: '#676C74', borderBottom: '1px solid #EAECEF' }}>
+                              Status
+                            </td>
+                            <td style={{ padding: '7px 0', color: isOverdue ? '#dc2626' : '#d97706', fontWeight: 700, borderBottom: '1px solid #EAECEF' }}>
+                              {isOverdue ? `${daysOverdue} days overdue` : 'Payment Pending'}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '7px 12px 7px 0', color: '#676C74', borderBottom: '1px solid #EAECEF' }}>
+                              Service
+                            </td>
+                            <td style={{ padding: '7px 0', color: '#111111', fontWeight: 600, borderBottom: '1px solid #EAECEF' }}>
+                              {safeServiceName}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '7px 12px 7px 0', color: '#676C74' }}>
+                              Currency
+                            </td>
+                            <td style={{ padding: '7px 0', color: '#111111', fontWeight: 600 }}>
+                              {normalizedCurrency}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+
+                  {/* Band 4: Line Item & Totals Breakdown (White) */}
+                  <tr>
+                    <td style={{ padding: '32px 44px', backgroundColor: '#ffffff' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <thead>
+                          <tr>
+                            <th style={{ padding: '0 8px 12px 0', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111' }}>
+                              Description
+                            </th>
+                            <th style={{ padding: '0 8px 12px 8px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111', width: 48 }}>
+                              Qty
+                            </th>
+                            <th style={{ padding: '0 8px 12px 8px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111', width: 96 }}>
+                              Unit Price
+                            </th>
+                            <th style={{ padding: '0 0 12px 8px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111', width: 96 }}>
+                              Amount
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td style={{ padding: '14px 8px 14px 0', textAlign: 'left', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                              <div style={{ fontSize: 14, fontWeight: 600, color: '#111111' }}>
+                                {safeServiceName}
+                              </div>
+                              <div style={{ fontSize: 12, color: '#676C74', marginTop: 2 }}>
+                                Pending invoice balance
+                              </div>
+                            </td>
+                            <td style={{ padding: '14px 8px', textAlign: 'center', fontSize: 14, color: '#3C4043', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                              1
+                            </td>
+                            <td style={{ padding: '14px 8px', textAlign: 'right', fontSize: 14, color: '#3C4043', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                              {baseStr}
+                            </td>
+                            <td style={{ padding: '14px 0 14px 8px', textAlign: 'right', fontSize: 14, fontWeight: 600, color: '#111111', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                              {baseStr}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+
+                      <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse', marginTop: 18 }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ width: '48%' }} />
+                            <td style={{ padding: '5px 0', fontSize: 13, color: '#676C74', textAlign: 'right', paddingRight: 16 }}>
+                              Subtotal
+                            </td>
+                            <td style={{ padding: '5px 0', fontSize: 14, fontWeight: 600, color: '#111111', textAlign: 'right', width: 110 }}>
+                              {baseStr}
+                            </td>
+                          </tr>
+                          {taxAmount > 0 ? (
+                            <tr>
+                              <td />
+                              <td style={{ padding: '5px 0', fontSize: 13, color: '#676C74', textAlign: 'right', paddingRight: 16 }}>
+                                Sales Tax ({safeTaxRatePercent.toFixed(2)}%)
+                              </td>
+                              <td style={{ padding: '5px 0', fontSize: 14, fontWeight: 600, color: '#111111', textAlign: 'right' }}>
+                                {taxStr}
+                              </td>
+                            </tr>
+                          ) : null}
+                          <tr>
+                            <td />
+                            <td style={{ padding: '10px 16px 0 0', fontSize: 13, fontWeight: 700, color: accentColor, textAlign: 'right', textTransform: 'uppercase', letterSpacing: '0.6px', borderTop: '1px solid #EAECEF' }}>
+                              Total Due
+                            </td>
+                            <td style={{ padding: '10px 0 0 0', fontSize: 16, fontWeight: 700, color: accentColor, textAlign: 'right', borderTop: '1px solid #EAECEF' }}>
                               {totalStr}
                             </td>
                           </tr>
                         </tbody>
                       </table>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                    </td>
+                  </tr>
 
-          {/* Notes (if present) */}
-          {notes && notes.trim() ? (
-            <div style={{ background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', padding: '14px 16px', marginBottom: '24px' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
-                PAYMENT INSTRUCTIONS
-              </div>
-              <div style={{ fontSize: 13, color: '#334155', lineHeight: '20px', whiteSpace: 'pre-wrap' }}>
-                {notes.trim()}
-              </div>
-            </div>
-          ) : null}
+                  {/* Optional Band 5: Payment Instructions (#F9F9F9) */}
+                  {hasNotes ? (
+                    <tr>
+                      <td style={{ padding: '28px 44px', backgroundColor: '#F9F9F9' }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 8 }}>
+                          Payment Instructions
+                        </div>
+                        <div style={{ fontSize: 14, color: '#3C4043', lineHeight: '22px', whiteSpace: 'pre-wrap' }}>
+                          {notes!.trim()}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
 
-          {/* Payment CTA */}
-          {paymentUrl ? (
-            <div style={{ textAlign: 'center', margin: '28px 0 20px 0' }}>
-              <a
-                href={paymentUrl}
-                style={{
-                  display: 'inline-block',
-                  background: accentColor,
-                  color: '#ffffff',
-                  textDecoration: 'none',
-                  fontWeight: 700,
-                  fontSize: 14,
-                  padding: '12px 28px',
-                  borderRadius: 8,
-                  boxShadow: '0 2px 4px rgba(0, 0, 0, 0.08)',
-                }}
-              >
-                Pay Outstanding Balance &rarr;
-              </a>
-            </div>
-          ) : null}
+                  {/* Band 6: Action & Closing Note (White) */}
+                  <tr>
+                    <td style={{ padding: '28px 44px 36px 44px', backgroundColor: '#ffffff', borderTop: hasNotes ? 'none' : '1px solid #EAECEF' }}>
+                      <p style={{ margin: '0 0 12px 0', fontSize: 14, lineHeight: '22px', color: '#3C4043' }}>
+                        If you have already submitted your payment, please disregard this message. If you have any questions or need payment options, reply directly to this email.
+                      </p>
+                      <p style={{ margin: 0, fontSize: 14, color: '#111111' }}>
+                        Thank you for choosing <strong>{headerTitle}</strong>.
+                      </p>
+                    </td>
+                  </tr>
 
-          {/* Action Note */}
-          <p style={{ margin: '0 0 12px 0', fontSize: 14, lineHeight: '22px', color: '#475569' }}>
-            If you have already submitted your payment, please disregard this message. If you have any questions or need payment options, please reply directly to this email.
-          </p>
-          <p style={{ margin: '0 0 16px 0', fontSize: 14, color: '#0f172a' }}>
-            Thank you for choosing <strong>{headerTitle}</strong>!
-          </p>
-
-        </div>
-
-        {/* Footer */}
-        <div style={{ background: '#f8fafc', padding: '16px', textAlign: 'center', fontSize: 12, color: '#64748b', borderTop: '1px solid #e2e8f0' }}>
-          &copy; {footerYear} {headerTitle}. All rights reserved.
-        </div>
-      </div>
+                  {/* Band 7: Editorial Footer (#F9F9F9) */}
+                  <tr>
+                    <td style={{ padding: '24px 44px 32px 44px', backgroundColor: '#F9F9F9', borderTop: '1px solid #BCC0C3', textAlign: 'left', fontSize: 12, color: '#676C74' }}>
+                      &copy; {footerYear} {headerTitle}. All rights reserved.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

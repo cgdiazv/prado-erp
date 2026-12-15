@@ -35,51 +35,94 @@ function buildProductUpdateEmailHtml({
   recipientName = 'Equipo',
   organizationName = '',
   dashboardUrl = 'https://pradojob.com/es/dashboard',
+  websiteUrl = 'https://pradojob.com/es',
+  blogUrl = 'https://pradojob.com/es/blog',
+  supportUrl = 'https://pradojob.com/es/support',
 }) {
   const safeName = escapeHtml((recipientName || 'Equipo').trim());
   const safeOrg = escapeHtml((organizationName || '').trim());
   const footerYear = new Date().getFullYear();
-  const orgClause = safeOrg
-    ? ` pensadas para ahorrarle tiempo diario a <strong>${safeOrg}</strong>`
-    : ' pensadas para ahorrarte tiempo en tu operación diaria';
+  const fontStack = "'Helvetica Neue', Roboto, Helvetica, Arial, sans-serif";
 
-  const updates = [
+  const orgClause = safeOrg
+    ? ` para ayudar a <strong style="color:#111111;font-weight:600;">${safeOrg}</strong>`
+    : ' para ayudarte';
+
+  const quickHighlights = [
     {
-      badge: 'Facturas',
-      title: 'Múltiples servicios y precios en línea al crear Facturas',
-      body: 'Ahora puedes agregar varios servicios dentro de una misma Factura, ajustar cantidad y precio directamente al lado de cada servicio y vincularla a un Job. Tanto el correo al Cliente como el PDF muestran el desglose completo con un diseño más limpio.',
+      title: 'Facturas multiservicio',
+      body: 'Agrega varios servicios, cantidades y precios en línea dentro de una misma Factura.',
     },
     {
-      badge: 'Fotos de Jobs',
-      title: 'Tus fotos ahora se guardan automáticamente en las carpetas del Cliente',
-      body: 'Cada vez que subas fotos al marcar un Job como completado o al crear una Factura vinculada a un Job, las imágenes se sincronizan automáticamente en la galería de Fotos de Jobs del Cliente dentro de la carpeta del Job correspondiente.',
+      title: 'Fotos organizadas',
+      body: 'Las fotos al completar Jobs o crear Facturas se guardan solas en la carpeta del Job.',
     },
     {
-      badge: 'Tablas y Claridad',
-      title: 'Vistas más organizadas en Cotizaciones, Facturas y Clientes',
-      body: 'Separamos el Sitio del Job y los Términos de Pago en columnas propias dentro de Cotizaciones, dividimos Tipo y Notas en Facturas, añadimos flechas de ordenamiento en el historial de Jobs y renovamos el estilo de los estados en toda la plataforma.',
-    },
-    {
-      badge: 'Móvil y Marca',
-      title: 'Experiencia móvil más limpia e identidad unificada como Prado',
-      body: 'Optimizamos el encabezado y los botones clave en celular para trabajar con mayor rapidez desde campo, y unificamos nuestra identidad como Prado — Field Service Management.',
+      title: 'Tablas más claras',
+      body: 'Columnas independientes, ordenamiento completo y mejor lectura desde celular.',
     },
   ];
 
-  const cardsHtml = updates
+  const detailedUpdates = [
+    {
+      num: '01',
+      title: 'Facturas con múltiples servicios y precios en línea',
+      body: 'Ahora puedes agregar varios servicios en una misma Factura, editar cantidad y precio directamente junto a cada concepto y vincular la Factura a un Job. Tanto el correo al Cliente como el PDF muestran cada servicio por separado con un diseño más limpio.',
+    },
+    {
+      num: '02',
+      title: 'Sincronización automática de fotos por Job',
+      body: 'Al subir fotos al marcar un Job como completado o al crear una Factura vinculada a un Job, las imágenes se sincronizan automáticamente en la pestaña Fotos de Jobs del Cliente dentro de la carpeta correspondiente.',
+    },
+    {
+      num: '03',
+      title: 'Tablas más organizadas en Cotizaciones, Facturas y Clientes',
+      body: 'Separamos Sitio del Job y Términos de Pago en Cotizaciones, dividimos Tipo y Notas en Facturas, añadimos flechas de ordenamiento en todas las columnas del historial de Jobs y renovamos el estilo de todos los estados.',
+    },
+    {
+      num: '04',
+      title: 'Mejor experiencia móvil e identidad como Prado',
+      body: 'Optimizamos el encabezado en celular y los botones clave en el perfil del Cliente, y unificamos toda la plataforma bajo nuestra identidad Prado — Field Service Management.',
+    },
+  ];
+
+  const highlightsHtml = quickHighlights
     .map(
-      (item) => `
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0a9d73; border-radius: 8px; padding: 16px 18px; margin-bottom: 14px;">
-        <div style="display: inline-block; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 5px; padding: 2px 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
-          ${item.badge}
-        </div>
-        <h3 style="margin: 0 0 6px 0; font-size: 15px; font-weight: 700; color: #0f172a;">
+      (item, idx) => `
+      <td class="stack-col" valign="top" width="33.33%" style="padding-right:${idx < 2 ? '20px' : '0'};vertical-align:top;">
+        <div style="width:24px;height:3px;background-color:#0a9d73;margin-bottom:14px;"></div>
+        <div style="font-family:${fontStack};font-size:15px;font-weight:600;line-height:22px;color:#050F1E;margin-bottom:8px;">
           ${item.title}
-        </h3>
-        <p style="margin: 0; font-size: 13.5px; line-height: 1.6; color: #475569;">
+        </div>
+        <div style="font-family:${fontStack};font-size:13.5px;font-weight:400;line-height:21px;color:#5D6E83;">
           ${item.body}
-        </p>
-      </div>`
+        </div>
+      </td>`
+    )
+    .join('');
+
+  const stepsHtml = detailedUpdates
+    .map(
+      (step, idx) => `
+      <tr>
+        <td valign="top" style="padding-top:${idx === 0 ? '0' : '28px'};padding-bottom:${idx === detailedUpdates.length - 1 ? '0' : '28px'};border-bottom:${idx === detailedUpdates.length - 1 ? 'none' : '1px solid #2F354D'};">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+            <tr>
+              <td valign="top" width="76" style="font-family:${fontStack};font-size:38px;font-weight:400;line-height:42px;letter-spacing:-1px;color:#6AE5A3;padding-right:16px;vertical-align:top;">
+                ${step.num}
+              </td>
+              <td valign="top" style="vertical-align:top;">
+                <div style="font-family:${fontStack};font-size:19px;font-weight:400;line-height:26px;letter-spacing:-0.4px;color:#FFFFFF;margin-bottom:8px;">
+                  ${step.title}
+                </div>
+                <div style="font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#D8DEE9;">
+                  ${step.body}
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>`
     )
     .join('');
 
@@ -89,60 +132,158 @@ function buildProductUpdateEmailHtml({
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Novedades en Prado</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .band-pad { padding-left: 24px !important; padding-right: 24px !important; }
+      .stack-col { display: block !important; width: 100% !important; padding-right: 0 !important; padding-bottom: 24px !important; }
+    }
+  </style>
 </head>
-<body style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #f1f5f9; margin: 0; padding: 24px 16px; color: #1e293b;">
-  <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06);">
-    <div style="background: linear-gradient(135deg, #0a9d73 0%, #057a55 60%, #065f46 100%); padding: 32px 24px; text-align: center; color: #ffffff;">
-      <div style="display: inline-block; background: rgba(255, 255, 255, 0.16); color: #ecfdf5; font-weight: 700; padding: 5px 14px; border-radius: 5px; font-size: 11px; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.06em;">
-        Novedades en Prado
-      </div>
-      <h1 style="margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.25;">
-        Nuevas mejoras para operar más rápido
-      </h1>
-      <p style="margin: 8px 0 0 0; font-size: 14px; opacity: 0.92;">
-        Prado &bull; Field Service Management
-      </p>
-    </div>
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:${fontStack};color:#111111;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#ffffff;width:100%;border-collapse:collapse;">
+    <tr>
+      <td align="center" valign="top" style="padding:0;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:680px;width:100%;border-collapse:collapse;background-color:#ffffff;">
 
-    <div style="padding: 32px 28px;">
-      <h2 style="margin: 0 0 14px 0; font-size: 19px; font-weight: 700; color: #0f172a;">
-        Hola ${safeName},
-      </h2>
+          <!-- BAND 1: Editorial White Hero -->
+          <tr>
+            <td class="band-pad" style="padding:36px 44px 48px 44px;background-color:#ffffff;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td align="left" valign="middle" style="padding-bottom:38px;">
+                    <span style="display:inline-block;width:10px;height:10px;background-color:#0a9d73;border-radius:2px;margin-right:10px;vertical-align:middle;"></span>
+                    <span style="font-family:${fontStack};font-size:19px;font-weight:700;letter-spacing:-0.5px;color:#111111;vertical-align:middle;">Prado</span>
+                    <span style="font-family:${fontStack};font-size:10px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#676C74;margin-left:10px;vertical-align:middle;">Field Service Management</span>
+                  </td>
+                </tr>
+              </table>
 
-      <p style="margin: 0 0 22px 0; font-size: 15px; line-height: 1.65; color: #334155;">
-        Hoy lanzamos una serie de mejoras en <strong>Prado</strong>${orgClause}, desde la creación de Facturas hasta la organización automática de fotos por Job y Cliente.
-      </p>
+              <h1 style="margin:0;font-family:${fontStack};font-size:32px;font-weight:400;line-height:38px;letter-spacing:-0.8px;color:#111111;">
+                Novedades en Prado
+              </h1>
+              <div style="width:24px;height:2px;background-color:#0a9d73;margin-top:14px;margin-bottom:14px;"></div>
 
-      ${cardsHtml}
+              <p style="margin:0 0 26px 0;font-family:${fontStack};font-size:18px;font-weight:400;line-height:27px;letter-spacing:-0.3px;color:#111111;">
+                Más claridad y velocidad para tu operación diaria.
+              </p>
 
-      <p style="margin: 22px 0 0 0; font-size: 14px; line-height: 1.6; color: #475569;">
-        Todas estas mejoras ya están activas en tu cuenta. Inicia sesión para probarlas y, si tienes alguna idea o sugerencia, responde directamente a este correo &mdash; nos encanta escucharte.
-      </p>
+              <p style="margin:0 0 24px 0;font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#334155;max-width:520px;">
+                Hola ${safeName}, hoy lanzamos nuevas mejoras en Prado${orgClause} a facturar varios servicios en segundos, organizar automáticamente tus fotos por Job y revisar cada tabla con mayor rapidez.
+              </p>
 
-      <div style="text-align: center; margin: 28px 0;">
-        <a href="${dashboardUrl}" style="display: inline-block; padding: 12px 28px; background-color: #0a9d73; color: #ffffff; text-decoration: none; border-radius: 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.01em;">
-          Ver las novedades en Prado &rarr;
-        </a>
-      </div>
+              <a href="${dashboardUrl}" style="display:inline-block;font-family:${fontStack};font-size:16px;font-weight:500;line-height:24px;letter-spacing:-0.2px;color:#0a9d73;text-decoration:none;">
+                Abrir mi panel de Prado &nbsp;&rarr;
+              </a>
+            </td>
+          </tr>
 
-      <p style="margin: 24px 0 0 0; font-size: 14px; line-height: 1.5; color: #64748b;">
-        Seguimos mejorando cada semana para ti,<br />
-        <strong style="color: #0f172a;">El equipo de Prado</strong>
-      </p>
-    </div>
+          <!-- BAND 2: 3-Column Clean Highlights (#F9F9F9) -->
+          <tr>
+            <td class="band-pad" style="padding:44px 44px 46px 44px;background-color:#F9F9F9;">
+              <h2 style="margin:0 0 28px 0;font-family:${fontStack};font-size:24px;font-weight:400;line-height:32px;letter-spacing:-0.6px;color:#050F1E;">
+                Lo nuevo de un vistazo
+              </h2>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  ${highlightsHtml}
+                </tr>
+              </table>
+            </td>
+          </tr>
 
-    <div style="background: #f8fafc; padding: 18px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0;">
-      <p style="margin: 0 0 8px 0;">
-        Síguenos en
-        <a href="https://www.facebook.com/pradofieldservice/" style="color: #0a9d73; text-decoration: none; font-weight: 600;">Facebook</a>
-        &bull;
-        <a href="https://www.instagram.com/pradofieldservice/" style="color: #0a9d73; text-decoration: none; font-weight: 600;">Instagram</a>
-      </p>
-      <p style="margin: 0;">
-        &copy; ${footerYear} Prado &bull; Field Service Management. Todos los derechos reservados.
-      </p>
-    </div>
-  </div>
+          <!-- BAND 3: Deep Midnight Numbered Walkthrough (#1E2235) -->
+          <tr>
+            <td class="band-pad" style="padding:52px 44px 52px 44px;background-color:#1E2235;">
+              <h2 style="margin:0 0 38px 0;font-family:${fontStack};font-size:28px;font-weight:400;line-height:36px;letter-spacing:-0.7px;text-align:center;color:#FFFFFF;">
+                Qué mejoramos hoy
+              </h2>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;">
+                ${stepsHtml}
+              </table>
+              <div style="text-align:center;padding-top:42px;">
+                <a href="${dashboardUrl}" style="display:inline-block;background-color:#0a9d73;color:#FFFFFF;font-family:${fontStack};font-size:15px;font-weight:600;line-height:22px;padding:13px 32px;border-radius:3px;text-decoration:none;letter-spacing:-0.2px;">
+                  Explorar mejoras en Prado
+                </a>
+              </div>
+            </td>
+          </tr>
+
+          <!-- BAND 4: Community & Social (#FFFFFF) -->
+          <tr>
+            <td class="band-pad" style="padding:42px 44px;background-color:#FFFFFF;">
+              <h2 style="margin:0 0 10px 0;font-family:${fontStack};font-size:22px;font-weight:400;line-height:30px;letter-spacing:-0.5px;color:#050F1E;">
+                Sigue nuestras novedades
+              </h2>
+              <p style="margin:0;font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#5D6E83;">
+                Acompaña el crecimiento de Prado y recibe consejos prácticos en
+                <a href="https://www.facebook.com/pradofieldservice/" style="color:#0a9d73;text-decoration:none;font-weight:500;">Facebook</a>
+                e
+                <a href="https://www.instagram.com/pradofieldservice/" style="color:#0a9d73;text-decoration:none;font-weight:500;">Instagram</a>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- BAND 5: Need Help (#1E2235) -->
+          <tr>
+            <td class="band-pad" style="padding:46px 44px;background-color:#1E2235;text-align:center;">
+              <h2 style="margin:0 0 10px 0;font-family:${fontStack};font-size:26px;font-weight:400;line-height:34px;letter-spacing:-0.6px;color:#FFFFFF;">
+                ¿Necesitas ayuda?
+              </h2>
+              <p style="margin:0 auto 24px auto;max-width:440px;font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#D8DEE9;">
+                Visita nuestro centro de soporte o responde directamente a este correo. Nuestro equipo estará encantado de ayudarte.
+              </p>
+              <a href="${supportUrl}" style="display:inline-block;font-family:${fontStack};font-size:15px;font-weight:500;color:#6AE5A3;text-decoration:none;margin-right:28px;">
+                Centro de Soporte &rarr;
+              </a>
+              <a href="${dashboardUrl}" style="display:inline-block;font-family:${fontStack};font-size:15px;font-weight:500;color:#FFFFFF;text-decoration:none;">
+                Ir al Panel &rarr;
+              </a>
+            </td>
+          </tr>
+
+          <!-- BAND 6: Editorial Footer (#F9F9F9) -->
+          <tr>
+            <td class="band-pad" style="padding:36px 44px 34px 44px;background-color:#F9F9F9;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td align="left" valign="top" style="padding-bottom:24px;">
+                    <span style="font-family:${fontStack};font-size:17px;font-weight:700;letter-spacing:-0.4px;color:#111111;">Prado</span>
+                  </td>
+                  <td align="right" valign="top" style="padding-bottom:24px;">
+                    <a href="${websiteUrl}" style="font-family:${fontStack};font-size:14px;color:#676C74;text-decoration:none;margin-right:20px;">Sitio web</a>
+                    <a href="${blogUrl}" style="font-family:${fontStack};font-size:14px;color:#676C74;text-decoration:none;margin-right:20px;">Blog</a>
+                    <a href="${supportUrl}" style="font-family:${fontStack};font-size:14px;color:#676C74;text-decoration:none;">Soporte</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="font-family:${fontStack};font-size:12px;line-height:18px;color:#676C74;padding-bottom:24px;">
+                    Recibiste este correo porque tienes una cuenta activa en Prado. Todas estas actualizaciones ya están disponibles en tu espacio de trabajo sin costo adicional.
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="border-top:1px solid #BCC0C3;padding-top:22px;">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                      <tr>
+                        <td align="left" valign="top" style="font-family:${fontStack};font-size:12px;line-height:18px;color:#676C74;">
+                          &copy; ${footerYear} Prado &bull; Field Service Management<br />
+                          12828 Willow Centre Dr Ste D, Houston, TX 77066
+                        </td>
+                        <td align="right" valign="bottom" style="font-family:${fontStack};font-size:12px;color:#676C74;">
+                          <a href="https://www.facebook.com/pradofieldservice/" style="color:#676C74;text-decoration:none;margin-right:16px;">Facebook</a>
+                          <a href="https://www.instagram.com/pradofieldservice/" style="color:#676C74;text-decoration:none;">Instagram</a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }
@@ -222,7 +363,7 @@ async function main() {
   const fromEmail = (process.env.RESEND_FROM_EMAIL || 'notifications@pradocommerce.com').trim();
   const fromAddress = `Prado <${fromEmail}>`;
   const replyTo = process.env.RESEND_REPLY_TO_EMAIL || undefined;
-  const subject = 'Nuevas mejoras en Prado: Facturas multiservicio, fotos automáticas y tablas más claras';
+  const subject = 'Novedades en Prado: Facturas multiservicio, fotos automáticas y tablas más claras';
 
   if (!sendAll) {
     const matchedTenant = tenants.find((t) => t.email === testEmail);

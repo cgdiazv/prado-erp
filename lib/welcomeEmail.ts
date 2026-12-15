@@ -18,12 +18,14 @@ export function buildWelcomeEmailHtml({
   appBaseUrl?: string;
 }): string {
   const baseUrl = appBaseUrl.replace(/\/+$/, '');
-  const logoUrl = `${baseUrl}/icon.png`;
   const dashboardUrl = `${baseUrl}/dashboard`;
   const quotesUrl = `${baseUrl}/dashboard/estimates`;
   const billingUrl = `${baseUrl}/dashboard/billing`;
+  const websiteUrl = baseUrl;
+  const blogUrl = `${baseUrl}/blog`;
   const supportUrl = `${baseUrl}/support`;
   const footerYear = new Date().getFullYear();
+  const fontStack = "'Helvetica Neue', Roboto, Helvetica, Arial, sans-serif";
 
   const tradeLabel = tradeVertical?.trim();
   const prosTarget = tradeLabel
@@ -35,180 +37,186 @@ export function buildWelcomeEmailHtml({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Let's Get You Set Up &bull; Prado</title>
+  <title>Welcome to Prado &bull; Field Service Management</title>
+  <style>
+    @media only screen and (max-width: 620px) {
+      .band-pad { padding-left: 24px !important; padding-right: 24px !important; }
+      .stack-col { display: block !important; width: 100% !important; padding-right: 0 !important; padding-bottom: 24px !important; }
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:40px 12px;">
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:${fontStack};color:#111111;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#ffffff;width:100%;border-collapse:collapse;">
     <tr>
-      <td align="center">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 10px 25px -5px rgba(15,23,42,0.08),0 8px 10px -6px rgba(15,23,42,0.04);border:1px solid #e2e8f0;">
+      <td align="center" valign="top" style="padding:0;">
+        <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:680px;width:100%;border-collapse:collapse;background-color:#ffffff;">
 
-          <!-- TOP BAR WITH PRADO LOGO -->
+          <!-- BAND 1: Editorial White Hero -->
           <tr>
-            <td style="padding:18px 32px;background-color:#ffffff;border-bottom:1px solid #f1f5f9;">
-              <table width="100%" border="0" cellspacing="0" cellpadding="0">
+            <td class="band-pad" style="padding:36px 44px 48px 44px;background-color:#ffffff;">
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td align="left" style="vertical-align:middle;">
-                    <table border="0" cellspacing="0" cellpadding="0">
-                      <tr>
-                        <td style="vertical-align:middle;padding-right:10px;">
-                          <img
-                            src="${logoUrl}"
-                            alt="Prado"
-                            width="32"
-                            height="32"
-                            style="display:block;width:32px;height:32px;border-radius:8px;object-fit:cover;"
-                          />
-                        </td>
-                        <td style="vertical-align:middle;">
-                          <span style="font-size:20px;font-weight:800;color:#0f172a;letter-spacing:-0.4px;">Prado</span>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                  <td align="right" style="vertical-align:middle;font-size:12px;color:#64748b;">
-                    Need help? <a href="mailto:support@pradojob.com" style="color:#009966;font-weight:600;text-decoration:none;">support@pradojob.com</a>
-                    <span style="color:#cbd5e1;margin:0 6px;">|</span>
-                    <a href="${supportUrl}" style="color:#64748b;text-decoration:none;">Help Center</a>
+                  <td align="left" valign="middle" style="padding-bottom:38px;">
+                    <span style="display:inline-block;width:10px;height:10px;background-color:#0a9d73;border-radius:2px;margin-right:10px;vertical-align:middle;"></span>
+                    <span style="font-family:${fontStack};font-size:19px;font-weight:700;letter-spacing:-0.5px;color:#111111;vertical-align:middle;">Prado</span>
+                    <span style="font-family:${fontStack};font-size:10px;font-weight:500;letter-spacing:0.12em;text-transform:uppercase;color:#676C74;margin-left:10px;vertical-align:middle;">Field Service Management</span>
                   </td>
                 </tr>
               </table>
-            </td>
-          </tr>
 
-          <!-- 1. ACTION-ORIENTED HERO BANNER -->
-          <tr>
-            <td style="background:linear-gradient(135deg,#064e3b 0%,#047857 50%,#009966 100%);padding:42px 32px;text-align:center;color:#ffffff;">
-              <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                <tr>
-                  <td align="center">
-                    <div style="display:inline-block;background-color:rgba(255,255,255,0.15);padding:5px 14px;border-radius:24px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1.5px;color:#a7f3d0;margin-bottom:16px;border:1px solid rgba(255,255,255,0.2);">
-                      30-Day Free Trial Ready
-                    </div>
-                    <h1 style="margin:0 0 12px 0;font-size:30px;font-weight:900;letter-spacing:-0.5px;line-height:1.15;color:#ffffff;text-transform:uppercase;">
-                      LET'S GET YOU SET UP
-                    </h1>
-                    <p style="margin:0 0 24px 0;font-size:15px;color:#d1fae5;max-width:460px;line-height:1.5;font-weight:500;">
-                      Your Prado trial is ready with tools built for <strong style="color:#ffffff;">${prosTarget}</strong>.
-                    </p>
-                    <table border="0" cellspacing="0" cellpadding="0">
-                      <tr>
-                        <td align="center">
-                          <a href="${dashboardUrl}" style="display:inline-block;background-color:#f59e0b;color:#0f172a;text-decoration:none;font-size:15px;font-weight:800;padding:14px 38px;border-radius:50px;box-shadow:0 4px 16px rgba(0,0,0,0.25);letter-spacing:0.2px;">
-                            Get started
-                          </a>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
+              <h1 style="margin:0;font-family:${fontStack};font-size:32px;font-weight:400;line-height:38px;letter-spacing:-0.8px;color:#111111;">
+                Welcome to Prado
+              </h1>
+              <div style="width:24px;height:2px;background-color:#0a9d73;margin-top:14px;margin-bottom:14px;"></div>
 
-          <!-- 2. 3-STEP QUICK START ONBOARDING BODY -->
-          <tr>
-            <td style="padding:36px 32px 32px 32px;">
-              <p style="margin:0 0 20px 0;font-size:15px;color:#334155;line-height:1.6;">
-                Your Prado trial is live, and it's ready with tools built for <strong>${prosTarget}</strong> like you. Most platforms take months to implement and require consultants. Prado doesn't. You'll be sending Quotes and dispatching Jobs today. Here's how:
+              <p style="margin:0 0 24px 0;font-family:${fontStack};font-size:18px;font-weight:400;line-height:27px;letter-spacing:-0.3px;color:#111111;">
+                Your 30-day free trial is live for ${companyName}.
               </p>
 
-              <!-- STEPS -->
-              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:24px 0 20px 0;">
-                <!-- Step 1 -->
-                <tr>
-                  <td style="padding-bottom:18px;vertical-align:top;">
-                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                      <tr>
-                        <td width="32" style="vertical-align:top;">
-                          <div style="font-size:15px;font-weight:800;color:#0f172a;line-height:22px;">1.</div>
-                        </td>
-                        <td style="vertical-align:top;">
-                          <div style="font-size:14px;line-height:1.5;color:#334155;">
-                            <strong style="color:#0f172a;">Log In to Prado:</strong> Sign in on desktop or mobile to get started.
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <!-- Step 2 -->
-                <tr>
-                  <td style="padding-bottom:18px;vertical-align:top;">
-                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                      <tr>
-                        <td width="32" style="vertical-align:top;">
-                          <div style="font-size:15px;font-weight:800;color:#0f172a;line-height:22px;">2.</div>
-                        </td>
-                        <td style="vertical-align:top;">
-                          <div style="font-size:14px;line-height:1.5;color:#334155;">
-                            <strong style="color:#0f172a;">Set up your company &amp; operations:</strong> Add your business details, logo, and operational settings in under 2 minutes &mdash; simple, fast, and ready to go.
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <!-- Step 3 -->
-                <tr>
-                  <td style="padding-bottom:10px;vertical-align:top;">
-                    <table width="100%" border="0" cellspacing="0" cellpadding="0">
-                      <tr>
-                        <td width="32" style="vertical-align:top;">
-                          <div style="font-size:15px;font-weight:800;color:#0f172a;line-height:22px;">3.</div>
-                        </td>
-                        <td style="vertical-align:top;">
-                          <div style="font-size:14px;line-height:1.5;color:#334155;">
-                            <strong style="color:#0f172a;">Send your first Quote:</strong> Create a Job, add your line items, and send a professional Quote in minutes.
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- CTA BUTTON -->
-              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:20px 0 10px 0;">
-                <tr>
-                  <td align="center">
-                    <a href="${quotesUrl}" style="display:inline-block;background-color:#f59e0b;color:#0f172a;text-decoration:none;font-size:15px;font-weight:800;padding:14px 40px;border-radius:50px;box-shadow:0 4px 14px rgba(245,158,11,0.35);letter-spacing:0.2px;">
-                      Create a Quote
-                    </a>
-                  </td>
-                </tr>
-                <tr>
-                  <td align="center" style="padding-top:10px;">
-                    <span style="font-size:12px;color:#64748b;font-weight:500;">Time to complete: 3 minutes</span>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- PLAN LINK -->
-              <p style="margin:22px 0 0 0;font-size:13px;color:#475569;text-align:center;">
-                Like what you see? <a href="${billingUrl}" style="color:#009966;font-weight:700;text-decoration:underline;">Find the right plan for your business here &rarr;</a>
+              <p style="margin:0 0 26px 0;font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#334155;max-width:520px;">
+                Built for <strong style="color:#111111;font-weight:600;">${prosTarget}</strong>. Most platforms take months to implement and require consultants. Prado doesn't &mdash; you'll be sending Quotes, dispatching Jobs, and collecting Invoices today.
               </p>
+
+              <a href="${dashboardUrl}" style="display:inline-block;font-family:${fontStack};font-size:16px;font-weight:500;line-height:24px;letter-spacing:-0.2px;color:#0a9d73;text-decoration:none;">
+                Open your Prado workspace &nbsp;&rarr;
+              </a>
             </td>
           </tr>
 
-          <!-- FOOTER -->
+          <!-- BAND 2: 3-Column Highlights (#F9F9F9) -->
           <tr>
-            <td style="background-color:#f8fafc;padding:28px 32px;border-top:1px solid #e2e8f0;text-align:center;">
-              <div style="margin-bottom:12px;">
-                <img
-                  src="${logoUrl}"
-                  alt="Prado"
-                  width="36"
-                  height="36"
-                  style="display:inline-block;width:36px;height:36px;border-radius:8px;margin:0 auto;"
-                />
+            <td class="band-pad" style="padding:44px 44px 46px 44px;background-color:#F9F9F9;">
+              <h2 style="margin:0 0 28px 0;font-family:${fontStack};font-size:24px;font-weight:400;line-height:32px;letter-spacing:-0.6px;color:#050F1E;">
+                Everything connected in one place
+              </h2>
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td class="stack-col" valign="top" width="33.33%" style="padding-right:20px;vertical-align:top;">
+                    <div style="width:24px;height:3px;background-color:#0a9d73;margin-bottom:14px;"></div>
+                    <div style="font-family:${fontStack};font-size:15px;font-weight:600;line-height:22px;color:#050F1E;margin-bottom:8px;">Quotes to Jobs</div>
+                    <div style="font-family:${fontStack};font-size:13.5px;font-weight:400;line-height:21px;color:#5D6E83;">Send professional Quotes and convert approvals into scheduled Jobs in one click.</div>
+                  </td>
+                  <td class="stack-col" valign="top" width="33.33%" style="padding-right:20px;vertical-align:top;">
+                    <div style="width:24px;height:3px;background-color:#0a9d73;margin-bottom:14px;"></div>
+                    <div style="font-family:${fontStack};font-size:15px;font-weight:600;line-height:22px;color:#050F1E;margin-bottom:8px;">Smart Dispatch</div>
+                    <div style="font-family:${fontStack};font-size:13.5px;font-weight:400;line-height:21px;color:#5D6E83;">Assign Vehicles, optimize daily routes on the map, and keep your crew in sync.</div>
+                  </td>
+                  <td class="stack-col" valign="top" width="33.33%" style="vertical-align:top;">
+                    <div style="width:24px;height:3px;background-color:#0a9d73;margin-bottom:14px;"></div>
+                    <div style="font-family:${fontStack};font-size:15px;font-weight:600;line-height:22px;color:#050F1E;margin-bottom:8px;">Faster Payments</div>
+                    <div style="font-family:${fontStack};font-size:13.5px;font-weight:400;line-height:21px;color:#5D6E83;">Issue itemized Invoices with completion photos and get paid faster.</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- BAND 3: Midnight 3-Step Quick Start (#1E2235) -->
+          <tr>
+            <td class="band-pad" style="padding:52px 44px 52px 44px;background-color:#1E2235;">
+              <h2 style="margin:0 0 38px 0;font-family:${fontStack};font-size:28px;font-weight:400;line-height:36px;letter-spacing:-0.7px;text-align:center;color:#FFFFFF;">
+                Get up and running in 3 minutes
+              </h2>
+
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;">
+                <tr>
+                  <td valign="top" style="padding-bottom:28px;border-bottom:1px solid #2F354D;">
+                    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td valign="top" width="76" style="font-family:${fontStack};font-size:38px;font-weight:400;line-height:42px;letter-spacing:-1px;color:#6AE5A3;padding-right:16px;">01</td>
+                        <td valign="top">
+                          <div style="font-family:${fontStack};font-size:19px;font-weight:400;line-height:26px;letter-spacing:-0.4px;color:#FFFFFF;margin-bottom:6px;">Log in to Prado</div>
+                          <div style="font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#D8DEE9;">Sign in on desktop or mobile to access your workspace from the office or the field.</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td valign="top" style="padding-top:28px;padding-bottom:28px;border-bottom:1px solid #2F354D;">
+                    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td valign="top" width="76" style="font-family:${fontStack};font-size:38px;font-weight:400;line-height:42px;letter-spacing:-1px;color:#6AE5A3;padding-right:16px;">02</td>
+                        <td valign="top">
+                          <div style="font-family:${fontStack};font-size:19px;font-weight:400;line-height:26px;letter-spacing:-0.4px;color:#FFFFFF;margin-bottom:6px;">Set up your company &amp; operations</div>
+                          <div style="font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#D8DEE9;">Add your business details, logo, tax rate, and service catalog in under 2 minutes.</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td valign="top" style="padding-top:28px;">
+                    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td valign="top" width="76" style="font-family:${fontStack};font-size:38px;font-weight:400;line-height:42px;letter-spacing:-1px;color:#6AE5A3;padding-right:16px;">03</td>
+                        <td valign="top">
+                          <div style="font-family:${fontStack};font-size:19px;font-weight:400;line-height:26px;letter-spacing:-0.4px;color:#FFFFFF;margin-bottom:6px;">Send your first Quote</div>
+                          <div style="font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#D8DEE9;">Pick a Customer, add your services, and email a branded Quote ready to convert into a Job.</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="text-align:center;padding-top:42px;">
+                <a href="${quotesUrl}" style="display:inline-block;background-color:#0a9d73;color:#FFFFFF;font-family:${fontStack};font-size:15px;font-weight:600;line-height:22px;padding:13px 32px;border-radius:3px;text-decoration:none;letter-spacing:-0.2px;">
+                  Create your first Quote
+                </a>
+                <p style="margin:14px 0 0 0;font-family:${fontStack};font-size:12px;color:#94A3B8;">
+                  Ready to scale? <a href="${billingUrl}" style="color:#6AE5A3;text-decoration:none;font-weight:500;">Explore plans &rarr;</a>
+                </p>
               </div>
-              <p style="margin:0 0 8px 0;font-size:12px;color:#64748b;">
-                Need help or have questions? Contact <a href="mailto:support@pradojob.com" style="color:#009966;text-decoration:none;font-weight:600;">support@pradojob.com</a>
+            </td>
+          </tr>
+
+          <!-- BAND 4: Need Help (#FFFFFF) -->
+          <tr>
+            <td class="band-pad" style="padding:42px 44px;background-color:#FFFFFF;text-align:center;">
+              <h2 style="margin:0 0 10px 0;font-family:${fontStack};font-size:24px;font-weight:400;line-height:32px;letter-spacing:-0.5px;color:#050F1E;">
+                Need help getting started?
+              </h2>
+              <p style="margin:0 auto 20px auto;max-width:440px;font-family:${fontStack};font-size:14px;font-weight:400;line-height:22px;color:#5D6E83;">
+                Visit our Help Center or email our team at <a href="mailto:support@pradojob.com" style="color:#0a9d73;text-decoration:none;font-weight:500;">support@pradojob.com</a> &mdash; we're happy to walk you through your setup.
               </p>
-              <p style="margin:0;font-size:11px;color:#94a3b8;">
-                &copy; ${footerYear} Prado &bull; 12828 Willow Centre Dr Ste D, Houston, TX 77066 &bull; All rights reserved.
-              </p>
+              <a href="${supportUrl}" style="display:inline-block;font-family:${fontStack};font-size:15px;font-weight:500;color:#0a9d73;text-decoration:none;">
+                Visit Help Center &rarr;
+              </a>
+            </td>
+          </tr>
+
+          <!-- BAND 5: Editorial Footer (#F9F9F9) -->
+          <tr>
+            <td class="band-pad" style="padding:36px 44px 34px 44px;background-color:#F9F9F9;">
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td align="left" valign="top" style="padding-bottom:24px;">
+                    <span style="font-family:${fontStack};font-size:17px;font-weight:700;letter-spacing:-0.4px;color:#111111;">Prado</span>
+                  </td>
+                  <td align="right" valign="top" style="padding-bottom:24px;">
+                    <a href="${websiteUrl}" style="font-family:${fontStack};font-size:14px;color:#676C74;text-decoration:none;margin-right:20px;">Website</a>
+                    <a href="${blogUrl}" style="font-family:${fontStack};font-size:14px;color:#676C74;text-decoration:none;margin-right:20px;">Blog</a>
+                    <a href="${supportUrl}" style="font-family:${fontStack};font-size:14px;color:#676C74;text-decoration:none;">Support</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="border-top:1px solid #BCC0C3;padding-top:22px;">
+                    <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td align="left" valign="top" style="font-family:${fontStack};font-size:12px;line-height:18px;color:#676C74;">
+                          &copy; ${footerYear} Prado &bull; Field Service Management<br />
+                          12828 Willow Centre Dr Ste D, Houston, TX 77066
+                        </td>
+                        <td align="right" valign="bottom" style="font-family:${fontStack};font-size:12px;color:#676C74;">
+                          <a href="https://www.facebook.com/pradofieldservice/" style="color:#676C74;text-decoration:none;margin-right:16px;">Facebook</a>
+                          <a href="https://www.instagram.com/pradofieldservice/" style="color:#676C74;text-decoration:none;">Instagram</a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
 
@@ -246,7 +254,7 @@ export async function sendWelcomeEmail({
       from,
       to: [to],
       replyTo: process.env.RESEND_REPLY_TO_EMAIL || 'support@pradocommerce.com',
-      subject: `Let's get you set up, ${companyName}! 🚀`,
+      subject: `Welcome to Prado, ${companyName}`,
       html: emailHtml,
     });
 
@@ -263,5 +271,3 @@ export async function sendWelcomeEmail({
     return { success: false, error: message };
   }
 }
-
-

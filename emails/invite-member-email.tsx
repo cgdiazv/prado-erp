@@ -10,18 +10,20 @@ type InviteMemberEmailProps = {
   inviteLink?: string;
 };
 
+const FONT_STACK = "'Helvetica Neue', Roboto, Helvetica, Arial, sans-serif";
+
 const roleLabels: Record<string, { label: string; description: string }> = {
   owner: {
-    label: 'Admin/Owner',
+    label: 'Admin / Owner',
     description: 'Full access. Manages billing, team, and all settings.',
   },
   manager: {
     label: 'Manager',
-    description: 'Can manage team members, settings, and view all data.'
+    description: 'Can manage team members, settings, and view all data.',
   },
   supervisor: {
     label: 'Supervisor',
-    description: 'Can edit and create work orders, quotes, and customer data.',
+    description: 'Can create and edit jobs, quotes, and customer data.',
   },
   dispatcher: {
     label: 'Dispatcher',
@@ -29,17 +31,16 @@ const roleLabels: Record<string, { label: string; description: string }> = {
   },
   billing: {
     label: 'Billing',
-    description: 'Can view data and manage billing and financial records.',
+    description: 'Can view data and manage invoices and financial records.',
   },
   subcontractor: {
     label: 'Subcontractor',
-    description: 'External contractor. Can view and update assigned jobs and dispatch orders only.',
+    description: 'External contractor. Can view and update assigned jobs only.',
   },
   driver: {
     label: 'Driver',
     description: 'Vehicle driver. Can manage shift clock-in, broadcast GPS telematics, and complete route stops.',
   },
-  // Fallback for any other roles
   member: {
     label: 'Team Member',
     description: 'Access to assigned modules and features.',
@@ -50,110 +51,209 @@ export default function InviteMemberEmail({
   inviteeEmail,
   inviterName,
   organizationName = 'Prado Systems',
-  organizationSlogan = 'Field Service Software',
+  organizationSlogan = 'Field Service Management',
   organizationLogoUrl = '',
   role = 'supervisor',
-  inviteLink = '#'
+  inviteLink = '#',
 }: InviteMemberEmailProps) {
-  const fallbackInitial = organizationName.trim().charAt(0).toUpperCase() || 'P';
+  const headerTitle = organizationName?.trim() || 'Prado Systems';
   const roleInfo = roleLabels[role] || roleLabels.supervisor;
-  const ctaText = 'Set Password and Accept Invitation';
+  const ctaText = 'Set Password & Accept Invitation';
+  const footerYear = new Date().getFullYear();
 
   return (
-    <div style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', maxWidth: 600, margin: '20px auto', color: '#0f172a', padding: '10px' }}>
-      
-      {/* CONTENEDOR TIPO HOJA DE DOCUMENTO */}
-      <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: '32px', background: '#ffffff', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-        
-        {/* ENCABEZADO PRINCIPAL */}
-        <table style={{ width: '100%', marginBottom: 32 }}>
-          <tbody>
-            <tr>
-              <td colSpan={2} style={{ verticalAlign: 'top', paddingBottom: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {organizationLogoUrl ? (
-                    <img
-                      src={organizationLogoUrl}
-                      alt={`${organizationName} logo`}
-                      width="22"
-                      height="22"
-                      style={{ width: 22, height: 22, objectFit: 'contain', display: 'inline-block' }}
-                    />
-                  ) : (
-                    <span style={{ display: 'inline-block', width: 22, height: 22, lineHeight: '22px', borderRadius: 5, background: 'linear-gradient(135deg, #10b981 0%, #14b8a6 100%)', color: '#ffffff', fontSize: 11, fontWeight: 900, textAlign: 'center' }}>{fallbackInitial}</span>
-                  )}
-                  <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.025em', color: '#0f172a' }}>{organizationName}</span>
-                </div>
-                <p style={{ margin: '4px 0 0 0', fontSize: 12, color: '#64748b' }}>{organizationSlogan}</p>
-              </td>
-            </tr>
-            <tr>
-              <td colSpan={2} style={{ textAlign: 'right', verticalAlign: 'top' }}>
-                <h2 style={{ margin: 0, fontSize: 22, fontWeight: 750, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Team Invite</h2>
-                <p style={{ margin: '4px 0 0 0', fontSize: 12, color: '#64748b' }}>Date: {new Date().toLocaleDateString()}</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+    <div style={{ fontFamily: FONT_STACK, backgroundColor: '#ffffff', margin: 0, padding: 0, color: '#262626' }}>
+      <table
+        role="presentation"
+        cellPadding={0}
+        cellSpacing={0}
+        border={0}
+        width="100%"
+        style={{ backgroundColor: '#ffffff', borderCollapse: 'collapse' }}
+      >
+        <tbody>
+          <tr>
+            <td align="center" style={{ padding: 0 }}>
+              <table
+                role="presentation"
+                cellPadding={0}
+                cellSpacing={0}
+                border={0}
+                width="100%"
+                style={{ maxWidth: 680, width: '100%', margin: '0 auto', borderCollapse: 'collapse', backgroundColor: '#ffffff' }}
+              >
+                <tbody>
+                  {/* Band 1: Brand Header & Editorial Hero (White) */}
+                  <tr>
+                    <td style={{ padding: '32px 44px 36px 44px', backgroundColor: '#ffffff' }}>
+                      <table
+                        role="presentation"
+                        cellPadding={0}
+                        cellSpacing={0}
+                        border={0}
+                        width="100%"
+                        style={{ borderCollapse: 'collapse', borderBottom: '1px solid #EAECEF' }}
+                      >
+                        <tbody>
+                          <tr>
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'left' }}>
+                              {organizationLogoUrl ? (
+                                <img
+                                  src={organizationLogoUrl}
+                                  alt={`${headerTitle} logo`}
+                                  width="38"
+                                  height="38"
+                                  style={{
+                                    display: 'inline-block',
+                                    verticalAlign: 'middle',
+                                    width: 38,
+                                    height: 38,
+                                    marginRight: 12,
+                                    objectFit: 'contain',
+                                  }}
+                                />
+                              ) : null}
+                              <div style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+                                <div style={{ fontSize: 18, fontWeight: 700, color: '#111111', letterSpacing: '-0.3px', lineHeight: '22px' }}>
+                                  {headerTitle}
+                                </div>
+                                {organizationSlogan?.trim() ? (
+                                  <div style={{ fontSize: 12, color: '#676C74', marginTop: 2 }}>
+                                    {organizationSlogan.trim()}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'right' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: '#0a9d73', textTransform: 'uppercase', letterSpacing: '1.2px' }}>
+                                TEAM INVITATION
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
 
-        {/* INFORMACIÓN DE INVITACIÓN */}
-        <div style={{ marginBottom: 32, background: '#f8fafc', border: '1px solid #f1f5f9', borderRadius: 8, padding: 16 }}>
-          <span style={{ fontSize: 10, fontWeight: 700, color: '#64748b', letterSpacing: '0.05em', display: 'block', marginBottom: 4, textTransform: 'uppercase' }}>Invitation for:</span>
-          <strong style={{ fontSize: 15, color: '#0f172a', display: 'block' }}>{inviteeEmail}</strong>
-          <span style={{ fontSize: 12, color: '#475569', display: 'block', marginTop: 2 }}>You have been invited by <strong>{inviterName}</strong></span>
-        </div>
+                      <h1 style={{ margin: '32px 0 14px 0', fontSize: 30, lineHeight: '38px', fontWeight: 400, color: '#111111', letterSpacing: '-0.7px' }}>
+                        You&apos;re invited to join {headerTitle}.
+                      </h1>
+                      <div style={{ width: 24, height: 2, backgroundColor: '#0a9d73', marginBottom: 20 }} />
+                      <p style={{ margin: 0, fontSize: 15, lineHeight: '24px', color: '#3C4043' }}>
+                        <strong>{inviterName}</strong> has invited <strong>{inviteeEmail}</strong> to collaborate on <strong>{headerTitle}</strong>. Accept below to set your password and access your workspace.
+                      </p>
+                    </td>
+                  </tr>
 
-        {/* ROL Y DESCRIPCIÓN */}
-        <h3 style={{ fontSize: 12, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10, borderBottom: '1px solid #e2e8f0', paddingBottom: 6 }}>Your Role</h3>
-        
-        <div style={{ marginBottom: 32, padding: 16, background: '#fafbfc', borderLeft: '4px solid #10b981', borderRadius: 4 }}>
-          <h4 style={{ margin: '0 0 6px 0', fontSize: 14, fontWeight: 700, color: '#0f172a' }}>{roleInfo.label}</h4>
-          <p style={{ margin: 0, fontSize: 13, color: '#475569', lineHeight: '18px' }}>{roleInfo.description}</p>
-        </div>
+                  {/* Band 2: Invitation & Role Details (Soft Off-White #F9F9F9) */}
+                  <tr>
+                    <td style={{ padding: '28px 44px', backgroundColor: '#F9F9F9' }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 14 }}>
+                        Assigned Role &amp; Access
+                      </div>
+                      <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse', fontSize: 14 }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ padding: '8px 12px 8px 0', color: '#676C74', width: '30%', borderBottom: '1px solid #EAECEF' }}>
+                              Invited Email
+                            </td>
+                            <td style={{ padding: '8px 0', color: '#111111', fontWeight: 600, borderBottom: '1px solid #EAECEF' }}>
+                              {inviteeEmail}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '8px 12px 8px 0', color: '#676C74', borderBottom: '1px solid #EAECEF' }}>
+                              Invited By
+                            </td>
+                            <td style={{ padding: '8px 0', color: '#111111', fontWeight: 600, borderBottom: '1px solid #EAECEF' }}>
+                              {inviterName}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '10px 12px 0 0', color: '#676C74', verticalAlign: 'top' }}>
+                              Your Role
+                            </td>
+                            <td style={{ padding: '10px 0 0 0', verticalAlign: 'top' }}>
+                              <div style={{ fontSize: 15, fontWeight: 700, color: '#0a9d73' }}>
+                                {roleInfo.label}
+                              </div>
+                              <div style={{ fontSize: 13, color: '#3C4043', lineHeight: '20px', marginTop: 4 }}>
+                                {roleInfo.description}
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
 
-        {/* CTA BUTTON */}
-        <div style={{ marginBottom: 32, textAlign: 'center' }}>
-          <a
-            href={inviteLink}
-            style={{
-              display: 'inline-block',
-              padding: '12px 32px',
-              backgroundColor: '#10b981',
-              color: '#ffffff',
-              textDecoration: 'none',
-              borderRadius: 6,
-              fontSize: 14,
-              fontWeight: 700,
-              letterSpacing: '0.025em',
-              boxShadow: '0 2px 4px rgba(16, 185, 129, 0.2)'
-            }}
-          >
-            {ctaText}
-          </a>
-        </div>
+                  {/* Band 3: Next Steps & Primary CTA (Deep Midnight #1E2235) */}
+                  <tr>
+                    <td style={{ padding: '40px 44px', backgroundColor: '#1E2235' }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#6AE5A3', textTransform: 'uppercase', letterSpacing: '1.2px', marginBottom: 14 }}>
+                        Getting Started
+                      </div>
+                      <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse' }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ padding: '10px 0', borderBottom: '1px solid #2F354D' }}>
+                              <span style={{ fontSize: 13, fontWeight: 700, color: '#6AE5A3', marginRight: 12 }}>01</span>
+                              <span style={{ fontSize: 14, color: '#ffffff' }}>Open the invitation link below</span>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '10px 0', borderBottom: '1px solid #2F354D' }}>
+                              <span style={{ fontSize: 13, fontWeight: 700, color: '#6AE5A3', marginRight: 12 }}>02</span>
+                              <span style={{ fontSize: 14, color: '#ffffff' }}>Set your password to verify your invitation</span>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '10px 0 28px 0' }}>
+                              <span style={{ fontSize: 13, fontWeight: 700, color: '#6AE5A3', marginRight: 12 }}>03</span>
+                              <span style={{ fontSize: 14, color: '#ffffff' }}>Sign in for immediate access to {headerTitle}</span>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
 
-        {/* INFORMACIÓN ADICIONAL */}
-        <div style={{ marginTop: 32, borderTop: '1px solid #e2e8f0', paddingTop: 16, background: '#f9fafb', borderRadius: 8, padding: 16 }}>
-          <p style={{ margin: '0 0 12px 0', fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Next Steps:</p>
-          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 12, color: '#475569', lineHeight: '20px' }}>
-            <li style={{ marginBottom: 6 }}>Click the button above to continue</li>
-            <li style={{ marginBottom: 6 }}>Set your password to verify your invitation</li>
-            <li>You will immediately have access to {organizationName}</li>
-          </ol>
-        </div>
+                      <a
+                        href={inviteLink}
+                        style={{
+                          display: 'inline-block',
+                          padding: '13px 32px',
+                          backgroundColor: '#0a9d73',
+                          color: '#ffffff',
+                          textDecoration: 'none',
+                          borderRadius: 3,
+                          fontSize: 15,
+                          fontWeight: 600,
+                          letterSpacing: '0.2px',
+                        }}
+                      >
+                        {ctaText} &rarr;
+                      </a>
+                    </td>
+                  </tr>
 
-        {/* NOTAS AL PIE DEL DOCUMENTO */}
-        <div style={{ marginTop: 24, borderTop: '1px solid #e2e8f0', paddingTop: 16 }}>
-          <p style={{ margin: 0, fontSize: 11, color: '#64748b', lineHeight: '16px' }}>
-            <strong>Questions?</strong> If you have any questions about this invitation, please contact your team administrator or reply to this email.
-          </p>
-        </div>
-      </div>
+                  {/* Band 4: Questions Note (White) */}
+                  <tr>
+                    <td style={{ padding: '28px 44px 36px 44px', backgroundColor: '#ffffff' }}>
+                      <p style={{ margin: 0, fontSize: 14, lineHeight: '22px', color: '#3C4043' }}>
+                        <strong style={{ color: '#111111' }}>Questions?</strong> Contact your team administrator or reply directly to this email.
+                      </p>
+                    </td>
+                  </tr>
 
-      {/* FOOTER DEL CORREO EXTERNO */}
-      <p style={{ marginTop: 20, textAlign: 'center', color: '#94a3b8', fontSize: 11 }}>
-        This is an official team invitation from {organizationName}.
-      </p>
+                  {/* Band 5: Editorial Footer (#F9F9F9) */}
+                  <tr>
+                    <td style={{ padding: '24px 44px 32px 44px', backgroundColor: '#F9F9F9', borderTop: '1px solid #BCC0C3', textAlign: 'left', fontSize: 12, color: '#676C74' }}>
+                      This is an official team invitation from {headerTitle}. &copy; {footerYear} {headerTitle}.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

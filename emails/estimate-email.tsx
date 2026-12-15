@@ -31,6 +31,8 @@ type EstimateEmailProps = {
   notes?: string | null;
 };
 
+const FONT_STACK = "'Helvetica Neue', Roboto, Helvetica, Arial, sans-serif";
+
 export function parseEstimateDescription(rawDescription: string | null | undefined) {
   const text = (rawDescription || '').trim();
   const breakdownLabels = [
@@ -159,222 +161,261 @@ export default function EstimateEmail({
     (sum, item) => sum + item.price * (item.quantity || 1),
     0
   );
-  // If subtotal is valid and positive, use it, otherwise fallback to totalAmount
   const finalTotal = totalAmount > 0 ? totalAmount : subtotal;
   const subtotalStr = formatCurrency(subtotal > 0 ? subtotal : finalTotal, normalizedCurrency);
   const grandTotalStr = formatCurrency(finalTotal, normalizedCurrency);
   const displayNotes = explicitNotes ?? parsed.notes;
+  const hasNotes = Boolean(displayNotes && displayNotes.trim());
 
   return (
-    <div style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', backgroundColor: '#f8fafc', margin: 0, padding: '24px 12px', color: '#1e293b' }}>
-      <div style={{ maxWidth: 620, margin: '0 auto', background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-        
-        {/* Top Accent Band */}
-        <div style={{ background: normalizedHeaderColor, height: 6, width: '100%' }} />
-
-        {/* Header Section */}
-        <div style={{ padding: '24px 28px', borderBottom: '1px solid #e2e8f0' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <tbody>
-              <tr>
-                <td style={{ verticalAlign: 'middle', textAlign: 'left' }}>
-                  {organizationLogoUrl ? (
-                    <img
-                      src={organizationLogoUrl}
-                      alt={`${headerTitle} logo`}
-                      width="42"
-                      height="42"
-                      style={{ display: 'inline-block', verticalAlign: 'middle', width: 42, height: 42, marginRight: 12, objectFit: 'contain' }}
-                    />
-                  ) : null}
-                  <div style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-                    <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#0f172a', letterSpacing: '-0.02em' }}>{headerTitle}</h1>
-                    {organizationSlogan?.trim() ? (
-                      <p style={{ margin: '2px 0 0 0', fontSize: 12, color: '#64748b' }}>{organizationSlogan.trim()}</p>
-                    ) : null}
-                  </div>
-                </td>
-                <td style={{ verticalAlign: 'middle', textAlign: 'right' }}>
-                  <div style={{ display: 'inline-block', textAlign: 'right' }}>
-                    <span style={{ fontSize: 20, fontWeight: 800, color: normalizedHeaderColor, letterSpacing: '0.05em' }}>
-                      QUOTE
-                    </span>
-                    {formattedEstimateNumber ? (
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#475569', marginTop: 2 }}>
-                        # {formattedEstimateNumber}
-                      </div>
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Content Section */}
-        <div style={{ padding: '28px' }}>
-          <h2 style={{ margin: '0 0 8px 0', fontSize: 18, fontWeight: 600, color: '#0f172a' }}>
-            Hello {safeCustomerName},
-          </h2>
-          <p style={{ margin: '0 0 20px 0', fontSize: 14, lineHeight: '22px', color: '#475569' }}>
-            We have prepared a detailed quote for your review. Below is the complete breakdown of the requested services:
-          </p>
-
-          {/* Quote Overview Box (Details) */}
-          <div style={{ background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', padding: '16px', marginBottom: '24px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <tbody>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b', width: '32%' }}>
-                    <strong>Quote Date:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {formattedDate}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                    <strong>Service Title:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {estimateTitle}
-                  </td>
-                </tr>
-                {paymentTerms ? (
+    <div style={{ fontFamily: FONT_STACK, backgroundColor: '#ffffff', margin: 0, padding: 0, color: '#262626' }}>
+      <table
+        role="presentation"
+        cellPadding={0}
+        cellSpacing={0}
+        border={0}
+        width="100%"
+        style={{ backgroundColor: '#ffffff', borderCollapse: 'collapse' }}
+      >
+        <tbody>
+          <tr>
+            <td align="center" style={{ padding: 0 }}>
+              <table
+                role="presentation"
+                cellPadding={0}
+                cellSpacing={0}
+                border={0}
+                width="100%"
+                style={{ maxWidth: 680, width: '100%', margin: '0 auto', borderCollapse: 'collapse', backgroundColor: '#ffffff' }}
+              >
+                <tbody>
+                  {/* Band 1: Brand Header & Editorial Hero (White) */}
                   <tr>
-                    <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                      <strong>Payment Terms:</strong>
-                    </td>
-                    <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                      {paymentTerms}
-                    </td>
-                  </tr>
-                ) : null}
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                    <strong>Currency:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {normalizedCurrency}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Detailed Line Items Table (Matches PDF layout) */}
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '16px' }}>
-            <thead>
-              <tr style={{ background: '#f1f5f9' }}>
-                <th style={{ padding: '10px 12px', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', borderTopLeftRadius: 6 }}>
-                  DESCRIPTION
-                </th>
-                <th style={{ padding: '10px 12px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', width: 50 }}>
-                  QTY
-                </th>
-                <th style={{ padding: '10px 12px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', width: 95 }}>
-                  UNIT PRICE
-                </th>
-                <th style={{ padding: '10px 12px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', borderTop: '1px solid #e2e8f0', borderBottom: '1px solid #e2e8f0', width: 95, borderTopRightRadius: 6 }}>
-                  AMOUNT
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {activeLineItems.map((item, idx) => {
-                const qty = item.quantity || 1;
-                const lineAmount = item.price * qty;
-                const isEven = idx % 2 === 0;
-                return (
-                  <tr key={idx} style={{ backgroundColor: isEven ? '#ffffff' : '#fcfdfd' }}>
-                    <td style={{ padding: '12px', textAlign: 'left', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>
-                        {item.name}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                        {item.subtitle || 'Quoted service item'}
-                      </div>
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'center', fontSize: 13, color: '#334155', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                      {qty}
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'right', fontSize: 13, color: '#334155', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                      {formatCurrency(item.price, normalizedCurrency)}
-                    </td>
-                    <td style={{ padding: '12px', textAlign: 'right', fontSize: 13, fontWeight: 700, color: '#0f172a', borderBottom: '1px solid #e2e8f0', verticalAlign: 'middle' }}>
-                      {formatCurrency(lineAmount, normalizedCurrency)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          {/* Totals Section */}
-          <div style={{ width: '100%', marginBottom: '24px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <tbody>
-                <tr>
-                  <td style={{ width: '40%' }}></td>
-                  <td style={{ width: '60%', textAlign: 'right', padding: '6px 0' }}>
-                    <span style={{ fontSize: 13, color: '#64748b', marginRight: 16 }}>
-                      Quoted Subtotal:
-                    </span>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a' }}>
-                      {subtotalStr}
-                    </span>
-                  </td>
-                </tr>
-                <tr>
-                  <td></td>
-                  <td style={{ textAlign: 'right', paddingTop: 8 }}>
-                    <div style={{ display: 'inline-block', width: '100%', boxSizing: 'border-box', border: `1.5px solid ${normalizedHeaderColor}`, borderRadius: 6, background: '#f0fdf4', padding: '10px 14px' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <td style={{ padding: '32px 44px 36px 44px', backgroundColor: '#ffffff' }}>
+                      <table
+                        role="presentation"
+                        cellPadding={0}
+                        cellSpacing={0}
+                        border={0}
+                        width="100%"
+                        style={{ borderCollapse: 'collapse', borderBottom: '1px solid #EAECEF' }}
+                      >
                         <tbody>
                           <tr>
-                            <td style={{ textAlign: 'left', fontSize: 14, fontWeight: 800, color: normalizedHeaderColor, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                              TOTAL QUOTE:
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'left' }}>
+                              {organizationLogoUrl ? (
+                                <img
+                                  src={organizationLogoUrl}
+                                  alt={`${headerTitle} logo`}
+                                  width="38"
+                                  height="38"
+                                  style={{
+                                    display: 'inline-block',
+                                    verticalAlign: 'middle',
+                                    width: 38,
+                                    height: 38,
+                                    marginRight: 12,
+                                    objectFit: 'contain',
+                                  }}
+                                />
+                              ) : null}
+                              <div style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+                                <div style={{ fontSize: 18, fontWeight: 700, color: '#111111', letterSpacing: '-0.3px', lineHeight: '22px' }}>
+                                  {headerTitle}
+                                </div>
+                                {organizationSlogan?.trim() ? (
+                                  <div style={{ fontSize: 12, color: '#676C74', marginTop: 2 }}>
+                                    {organizationSlogan.trim()}
+                                  </div>
+                                ) : null}
+                              </div>
                             </td>
-                            <td style={{ textAlign: 'right', fontSize: 17, fontWeight: 800, color: normalizedHeaderColor }}>
-                              {grandTotalStr}
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'right' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: normalizedHeaderColor, textTransform: 'uppercase', letterSpacing: '1.2px' }}>
+                                QUOTE
+                              </div>
+                              {formattedEstimateNumber ? (
+                                <div style={{ fontSize: 13, fontWeight: 600, color: '#5C626B', marginTop: 3 }}>
+                                  #{formattedEstimateNumber}
+                                </div>
+                              ) : null}
                             </td>
                           </tr>
                         </tbody>
                       </table>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
 
-          {/* Notes / Scope of Work (if present) */}
-          {displayNotes && displayNotes.trim() ? (
-            <div style={{ background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', padding: '14px 16px', marginBottom: '24px' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
-                NOTES / SCOPE OF WORK
-              </div>
-              <div style={{ fontSize: 13, color: '#334155', lineHeight: '20px', whiteSpace: 'pre-wrap' }}>
-                {displayNotes.trim()}
-              </div>
-            </div>
-          ) : null}
+                      <h1 style={{ margin: '32px 0 14px 0', fontSize: 30, lineHeight: '38px', fontWeight: 400, color: '#111111', letterSpacing: '-0.7px' }}>
+                        Your quote is ready.
+                      </h1>
+                      <div style={{ width: 24, height: 2, backgroundColor: normalizedHeaderColor, marginBottom: 20 }} />
+                      <p style={{ margin: '0 0 8px 0', fontSize: 15, lineHeight: '24px', color: '#111111', fontWeight: 600 }}>
+                        Hello {safeCustomerName},
+                      </p>
+                      <p style={{ margin: 0, fontSize: 15, lineHeight: '24px', color: '#3C4043' }}>
+                        We have prepared a detailed quote for your review. Below is the complete breakdown of the requested services.
+                      </p>
+                    </td>
+                  </tr>
 
-          {/* Action Note */}
-          <p style={{ margin: '0 0 12px 0', fontSize: 14, lineHeight: '22px', color: '#475569' }}>
-            If you approve this quote, please let us know or reply directly to this email to schedule your service.
-          </p>
-          <p style={{ margin: '0 0 16px 0', fontSize: 14, color: '#0f172a' }}>
-            Thank you for choosing <strong>{organizationName}</strong>!
-          </p>
+                  {/* Band 2: Quote Overview (Soft Off-White #F9F9F9) */}
+                  <tr>
+                    <td style={{ padding: '24px 44px', backgroundColor: '#F9F9F9' }}>
+                      <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse', fontSize: 14 }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ padding: '7px 12px 7px 0', color: '#676C74', width: '34%', borderBottom: '1px solid #EAECEF' }}>
+                              Quote Date
+                            </td>
+                            <td style={{ padding: '7px 0', color: '#111111', fontWeight: 600, borderBottom: '1px solid #EAECEF' }}>
+                              {formattedDate}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style={{ padding: '7px 12px 7px 0', color: '#676C74', borderBottom: '1px solid #EAECEF' }}>
+                              Service Title
+                            </td>
+                            <td style={{ padding: '7px 0', color: '#111111', fontWeight: 600, borderBottom: '1px solid #EAECEF' }}>
+                              {estimateTitle}
+                            </td>
+                          </tr>
+                          {paymentTerms ? (
+                            <tr>
+                              <td style={{ padding: '7px 12px 7px 0', color: '#676C74', borderBottom: '1px solid #EAECEF' }}>
+                                Payment Terms
+                              </td>
+                              <td style={{ padding: '7px 0', color: '#111111', fontWeight: 600, borderBottom: '1px solid #EAECEF' }}>
+                                {paymentTerms}
+                              </td>
+                            </tr>
+                          ) : null}
+                          <tr>
+                            <td style={{ padding: '7px 12px 7px 0', color: '#676C74' }}>
+                              Currency
+                            </td>
+                            <td style={{ padding: '7px 0', color: '#111111', fontWeight: 600 }}>
+                              {normalizedCurrency}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
 
-        </div>
+                  {/* Band 3: Detailed Line Items Table (White) */}
+                  <tr>
+                    <td style={{ padding: '32px 44px', backgroundColor: '#ffffff' }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <thead>
+                          <tr>
+                            <th style={{ padding: '0 8px 12px 0', textAlign: 'left', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111' }}>
+                              Description
+                            </th>
+                            <th style={{ padding: '0 8px 12px 8px', textAlign: 'center', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111', width: 48 }}>
+                              Qty
+                            </th>
+                            <th style={{ padding: '0 8px 12px 8px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111', width: 96 }}>
+                              Unit Price
+                            </th>
+                            <th style={{ padding: '0 0 12px 8px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '0.9px', borderBottom: '1px solid #111111', width: 96 }}>
+                              Amount
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {activeLineItems.map((item, idx) => {
+                            const qty = item.quantity || 1;
+                            const lineAmount = item.price * qty;
+                            return (
+                              <tr key={idx}>
+                                <td style={{ padding: '14px 8px 14px 0', textAlign: 'left', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                                  <div style={{ fontSize: 14, fontWeight: 600, color: '#111111' }}>
+                                    {item.name}
+                                  </div>
+                                  <div style={{ fontSize: 12, color: '#676C74', marginTop: 2 }}>
+                                    {item.subtitle || 'Quoted service item'}
+                                  </div>
+                                </td>
+                                <td style={{ padding: '14px 8px', textAlign: 'center', fontSize: 14, color: '#3C4043', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                                  {qty}
+                                </td>
+                                <td style={{ padding: '14px 8px', textAlign: 'right', fontSize: 14, color: '#3C4043', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                                  {formatCurrency(item.price, normalizedCurrency)}
+                                </td>
+                                <td style={{ padding: '14px 0 14px 8px', textAlign: 'right', fontSize: 14, fontWeight: 600, color: '#111111', borderBottom: '1px solid #EAECEF', verticalAlign: 'top' }}>
+                                  {formatCurrency(lineAmount, normalizedCurrency)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
 
-        {/* Footer */}
-        <div style={{ background: '#f8fafc', padding: '16px', textAlign: 'center', fontSize: 12, color: '#64748b', borderTop: '1px solid #e2e8f0' }}>
-          &copy; {footerYear} {organizationName}. All rights reserved.
-        </div>
-      </div>
+                      <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse', marginTop: 18 }}>
+                        <tbody>
+                          <tr>
+                            <td style={{ width: '48%' }} />
+                            <td style={{ padding: '5px 0', fontSize: 13, color: '#676C74', textAlign: 'right', paddingRight: 16 }}>
+                              Quoted Subtotal
+                            </td>
+                            <td style={{ padding: '5px 0', fontSize: 14, fontWeight: 600, color: '#111111', textAlign: 'right', width: 110 }}>
+                              {subtotalStr}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+
+                  {/* Band 4: Total Quote Highlight (Deep Midnight #1E2235) */}
+                  <tr>
+                    <td style={{ padding: '32px 44px', backgroundColor: '#1E2235' }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#6AE5A3', textTransform: 'uppercase', letterSpacing: '1.2px', marginBottom: 6 }}>
+                        Total Quote
+                      </div>
+                      <div style={{ fontSize: 32, lineHeight: '38px', fontWeight: 400, color: '#ffffff', letterSpacing: '-0.8px' }}>
+                        {grandTotalStr}
+                      </div>
+                    </td>
+                  </tr>
+
+                  {/* Optional Band 5: Notes / Scope of Work (#F9F9F9) */}
+                  {hasNotes ? (
+                    <tr>
+                      <td style={{ padding: '28px 44px', backgroundColor: '#F9F9F9' }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#676C74', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 8 }}>
+                          Notes / Scope of Work
+                        </div>
+                        <div style={{ fontSize: 14, color: '#3C4043', lineHeight: '22px', whiteSpace: 'pre-wrap' }}>
+                          {displayNotes!.trim()}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+
+                  {/* Band 6: Action & Closing Note (White) */}
+                  <tr>
+                    <td style={{ padding: '28px 44px 36px 44px', backgroundColor: '#ffffff' }}>
+                      <p style={{ margin: '0 0 12px 0', fontSize: 14, lineHeight: '22px', color: '#3C4043' }}>
+                        If you approve this quote, please let us know or reply directly to this email to schedule your service.
+                      </p>
+                      <p style={{ margin: 0, fontSize: 14, color: '#111111' }}>
+                        Thank you for choosing <strong>{headerTitle}</strong>.
+                      </p>
+                    </td>
+                  </tr>
+
+                  {/* Band 7: Editorial Footer (#F9F9F9) */}
+                  <tr>
+                    <td style={{ padding: '24px 44px 32px 44px', backgroundColor: '#F9F9F9', borderTop: '1px solid #BCC0C3', textAlign: 'left', fontSize: 12, color: '#676C74' }}>
+                      &copy; {footerYear} {headerTitle}. All rights reserved.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

@@ -12,6 +12,8 @@ type WelcomeCustomerEmailProps = {
   contactPhone?: string | null;
 };
 
+const FONT_STACK = "'Helvetica Neue', Roboto, Helvetica, Arial, sans-serif";
+
 export default function WelcomeCustomerEmail({
   customerName,
   organizationName = 'Prado Systems',
@@ -25,86 +27,164 @@ export default function WelcomeCustomerEmail({
   const normalizedHeaderColor = normalizeDocumentEmailHeaderColor(headerColor);
   const headerTitle = organizationName?.trim() || 'Prado Systems';
   const safeCustomerName = customerName?.trim() || 'Valued Customer';
-  const fallbackInitial = headerTitle.charAt(0).toUpperCase() || 'P';
   const footerYear = new Date().getFullYear();
 
   return (
-    <div style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', backgroundColor: '#f8fafc', margin: 0, padding: '20px', color: '#1e293b' }}>
-      <div style={{ maxWidth: 600, margin: '0 auto', background: '#ffffff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-        
-        {/* Header */}
-        <div style={{ background: normalizedHeaderColor, padding: '28px 24px', textAlign: 'center', color: '#ffffff' }}>
-          {organizationLogoUrl ? (
-            <img
-              src={organizationLogoUrl}
-              alt={`${headerTitle} logo`}
-              width="48"
-              height="48"
-              style={{ display: 'block', width: 48, height: 48, margin: '0 auto 12px auto', objectFit: 'contain' }}
-            />
-          ) : (
-            <div style={{ display: 'inline-block', width: 44, height: 44, lineHeight: '44px', borderRadius: 10, background: '#ffffff', color: normalizedHeaderColor, fontSize: 20, fontWeight: 900, textAlign: 'center', margin: '0 auto 12px auto' }}>
-              {fallbackInitial}
-            </div>
-          )}
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.025em' }}>{headerTitle}</h1>
-          {organizationSlogan?.trim() ? (
-            <p style={{ margin: '4px 0 0 0', fontSize: 13, opacity: 0.9 }}>{organizationSlogan.trim()}</p>
-          ) : null}
-          <div style={{ display: 'inline-block', background: '#ffffff', color: normalizedHeaderColor, fontWeight: 'bold', padding: '5px 14px', borderRadius: 20, fontSize: 11, marginTop: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Welcome to Our Family
-          </div>
-        </div>
+    <div style={{ fontFamily: FONT_STACK, backgroundColor: '#ffffff', margin: 0, padding: 0, color: '#262626' }}>
+      <table
+        role="presentation"
+        cellPadding={0}
+        cellSpacing={0}
+        border={0}
+        width="100%"
+        style={{ backgroundColor: '#ffffff', borderCollapse: 'collapse' }}
+      >
+        <tbody>
+          <tr>
+            <td align="center" style={{ padding: 0 }}>
+              <table
+                role="presentation"
+                cellPadding={0}
+                cellSpacing={0}
+                border={0}
+                width="100%"
+                style={{ maxWidth: 680, width: '100%', margin: '0 auto', borderCollapse: 'collapse', backgroundColor: '#ffffff' }}
+              >
+                <tbody>
+                  {/* Band 1: Brand Header & Editorial Hero (White) */}
+                  <tr>
+                    <td style={{ padding: '32px 44px 40px 44px', backgroundColor: '#ffffff' }}>
+                      <table
+                        role="presentation"
+                        cellPadding={0}
+                        cellSpacing={0}
+                        border={0}
+                        width="100%"
+                        style={{ borderCollapse: 'collapse', borderBottom: '1px solid #EAECEF' }}
+                      >
+                        <tbody>
+                          <tr>
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'left' }}>
+                              {organizationLogoUrl ? (
+                                <img
+                                  src={organizationLogoUrl}
+                                  alt={`${headerTitle} logo`}
+                                  width="38"
+                                  height="38"
+                                  style={{
+                                    display: 'inline-block',
+                                    verticalAlign: 'middle',
+                                    width: 38,
+                                    height: 38,
+                                    marginRight: 12,
+                                    objectFit: 'contain',
+                                  }}
+                                />
+                              ) : null}
+                              <div style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+                                <div style={{ fontSize: 18, fontWeight: 700, color: '#111111', letterSpacing: '-0.3px', lineHeight: '22px' }}>
+                                  {headerTitle}
+                                </div>
+                                {organizationSlogan?.trim() ? (
+                                  <div style={{ fontSize: 12, color: '#676C74', marginTop: 2 }}>
+                                    {organizationSlogan.trim()}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td style={{ paddingBottom: 20, verticalAlign: 'middle', textAlign: 'right' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: normalizedHeaderColor, textTransform: 'uppercase', letterSpacing: '1.2px' }}>
+                                WELCOME
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
 
-        {/* Body Content */}
-        <div style={{ padding: '32px 28px' }}>
-          <h2 style={{ margin: '0 0 16px 0', fontSize: 20, color: '#0f172a' }}>Hello {safeCustomerName},</h2>
-          
-          <p style={{ margin: '0 0 16px 0', fontSize: 15, lineHeight: '1.6', color: '#334155' }}>
-            Welcome! We are excited to have you on board with <strong>{headerTitle}</strong>. We are committed to providing you with exceptional service and a seamless experience.
-          </p>
+                      <h1 style={{ margin: '32px 0 14px 0', fontSize: 30, lineHeight: '38px', fontWeight: 400, color: '#111111', letterSpacing: '-0.7px' }}>
+                        Welcome to {headerTitle}.
+                      </h1>
+                      <div style={{ width: 24, height: 2, backgroundColor: normalizedHeaderColor, marginBottom: 20 }} />
+                      <p style={{ margin: '0 0 10px 0', fontSize: 15, lineHeight: '24px', color: '#111111', fontWeight: 600 }}>
+                        Hello {safeCustomerName},
+                      </p>
+                      <p style={{ margin: companyName ? '0 0 14px 0' : 0, fontSize: 15, lineHeight: '25px', color: '#3C4043' }}>
+                        We are glad to have you on board with <strong>{headerTitle}</strong>. We are committed to delivering reliable service and a smooth experience from your first job onward.
+                      </p>
+                      {companyName ? (
+                        <p style={{ margin: 0, fontSize: 15, lineHeight: '25px', color: '#3C4043' }}>
+                          We look forward to serving <strong>{companyName}</strong> and supporting all of your service needs.
+                        </p>
+                      ) : null}
+                    </td>
+                  </tr>
 
-          {companyName ? (
-            <p style={{ margin: '0 0 16px 0', fontSize: 14, lineHeight: '1.5', color: '#475569' }}>
-              We look forward to serving <strong>{companyName}</strong> and supporting all of your service requirements.
-            </p>
-          ) : null}
+                  {/* Band 2: Getting in Touch (Deep Midnight #1E2235) */}
+                  <tr>
+                    <td style={{ padding: '36px 44px', backgroundColor: '#1E2235' }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: '#6AE5A3', textTransform: 'uppercase', letterSpacing: '1.2px', marginBottom: 10 }}>
+                        Getting in Touch
+                      </div>
+                      <p style={{ margin: contactPhone || contactEmail ? '0 0 20px 0' : 0, fontSize: 15, lineHeight: '24px', color: '#D8DEE9' }}>
+                        If you have any questions, need to request a quote, or want to schedule a job, reply directly to this email anytime.
+                      </p>
 
-          {/* Info Box */}
-          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '20px', margin: '24px 0' }}>
-            <h3 style={{ margin: '0 0 10px 0', fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: normalizedHeaderColor }}>
-              Getting in Touch
-            </h3>
-            <p style={{ margin: '0 0 8px 0', fontSize: 14, color: '#334155' }}>
-              If you have any questions, need to schedule a service, or want to make inquiries, feel free to reply directly to this email.
-            </p>
-            {contactPhone ? (
-              <p style={{ margin: '4px 0 0 0', fontSize: 13, color: '#475569' }}>
-                <strong>Phone:</strong> {contactPhone}
-              </p>
-            ) : null}
-            {contactEmail ? (
-              <p style={{ margin: '4px 0 0 0', fontSize: 13, color: '#475569' }}>
-                <strong>Email:</strong> {contactEmail}
-              </p>
-            ) : null}
-          </div>
+                      {contactPhone || contactEmail ? (
+                        <table role="presentation" cellPadding={0} cellSpacing={0} border={0} width="100%" style={{ borderCollapse: 'collapse', borderTop: '1px solid #2F354D' }}>
+                          <tbody>
+                            {contactPhone ? (
+                              <tr>
+                                <td style={{ padding: '12px 12px 12px 0', fontSize: 13, color: '#9BA3B4', width: '24%', borderBottom: contactEmail ? '1px solid #2F354D' : 'none' }}>
+                                  Phone
+                                </td>
+                                <td style={{ padding: '12px 0', fontSize: 14, fontWeight: 600, color: '#ffffff', borderBottom: contactEmail ? '1px solid #2F354D' : 'none' }}>
+                                  {contactPhone}
+                                </td>
+                              </tr>
+                            ) : null}
+                            {contactEmail ? (
+                              <tr>
+                                <td style={{ padding: '12px 12px 0 0', fontSize: 13, color: '#9BA3B4', width: '24%' }}>
+                                  Email
+                                </td>
+                                <td style={{ padding: '12px 0 0 0', fontSize: 14, fontWeight: 600, color: '#ffffff' }}>
+                                  <a href={`mailto:${contactEmail}`} style={{ color: '#6AE5A3', textDecoration: 'none' }}>
+                                    {contactEmail}
+                                  </a>
+                                </td>
+                              </tr>
+                            ) : null}
+                          </tbody>
+                        </table>
+                      ) : null}
+                    </td>
+                  </tr>
 
-          <p style={{ margin: '0 0 8px 0', fontSize: 15, color: '#334155' }}>
-            Thank you for choosing <strong>{headerTitle}</strong>!
-          </p>
+                  {/* Band 3: Sign-Off (White) */}
+                  <tr>
+                    <td style={{ padding: '32px 44px 36px 44px', backgroundColor: '#ffffff' }}>
+                      <p style={{ margin: '0 0 16px 0', fontSize: 15, color: '#111111' }}>
+                        Thank you for choosing <strong>{headerTitle}</strong>.
+                      </p>
+                      <p style={{ margin: 0, fontSize: 14, lineHeight: '22px', color: '#676C74' }}>
+                        Warm regards,<br />
+                        <strong style={{ color: '#111111' }}>The {headerTitle} Team</strong>
+                      </p>
+                    </td>
+                  </tr>
 
-          <p style={{ margin: '20px 0 0 0', fontSize: 14, color: '#64748b' }}>
-            Warm regards,<br />
-            <strong>The {headerTitle} Team</strong>
-          </p>
-        </div>
-
-        {/* Footer */}
-        <div style={{ background: '#f8fafc', padding: '16px', textAlign: 'center', fontSize: 12, color: '#64748b', borderTop: '1px solid #e2e8f0' }}>
-          &copy; {footerYear} {headerTitle}. All rights reserved.
-        </div>
-      </div>
+                  {/* Band 4: Editorial Footer (#F9F9F9) */}
+                  <tr>
+                    <td style={{ padding: '24px 44px 32px 44px', backgroundColor: '#F9F9F9', borderTop: '1px solid #BCC0C3', textAlign: 'left', fontSize: 12, color: '#676C74' }}>
+                      &copy; {footerYear} {headerTitle}. All rights reserved.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
