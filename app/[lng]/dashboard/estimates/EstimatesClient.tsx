@@ -69,7 +69,7 @@ export interface ServiceLine {
   materialMarkup?: string;
 }
 
-type SortColumn = 'customer' | 'proposal' | 'date' | 'amount' | 'status' | 'actions';
+type SortColumn = 'customer' | 'site' | 'proposal' | 'paymentTerms' | 'date' | 'amount' | 'status' | 'actions';
 type SortDirection = 'asc' | 'desc';
 
 interface EstimatesClientProps {
@@ -98,7 +98,9 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
         prevPage: 'Anterior',
         nextPage: 'Siguiente',
         thCustomer: 'Cliente',
+        thSite: 'Sitio del Job',
         thProposal: 'Servicio',
+        thPaymentTerms: 'Términos de Pago',
         thDate: 'Fecha',
         thAmount: 'Importe',
         thStatus: 'Estado',
@@ -198,7 +200,9 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
         prevPage: 'Prev',
         nextPage: 'Next',
         thCustomer: 'Customer',
+        thSite: 'Job Site',
         thProposal: 'Service',
+        thPaymentTerms: 'Payment Terms',
         thDate: 'Date',
         thAmount: 'Amount',
         thStatus: 'Status',
@@ -395,6 +399,12 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
   const getCustomerLabel = (estimate: Estimate) =>
     `${estimate.customers.first_name} ${estimate.customers.last_name}`.trim().toLowerCase();
 
+  const getSiteLabel = (estimate: Estimate) =>
+    (estimate.properties?.street_address || '').trim().toLowerCase();
+
+  const getPaymentTermsLabel = (estimate: Estimate) =>
+    (estimate.payment_terms || '').trim().toLowerCase();
+
   const getStatusRank = (status: Estimate['status']) => {
     const rank: Record<Estimate['status'], number> = {
       draft: 1,
@@ -417,8 +427,12 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
 
     if (sortColumn === 'customer') {
       result = getCustomerLabel(a).localeCompare(getCustomerLabel(b));
+    } else if (sortColumn === 'site') {
+      result = getSiteLabel(a).localeCompare(getSiteLabel(b));
     } else if (sortColumn === 'proposal') {
       result = a.title.localeCompare(b.title);
+    } else if (sortColumn === 'paymentTerms') {
+      result = getPaymentTermsLabel(a).localeCompare(getPaymentTermsLabel(b));
     } else if (sortColumn === 'date') {
       result = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
     } else if (sortColumn === 'amount') {
@@ -544,7 +558,7 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
 
             {/* Tabla de Resultados */}
             <div className="border border-gray-200 bg-white rounded-xl overflow-x-auto shadow-xs">
-              <table className="min-w-[900px] sm:min-w-full text-left text-xs border-collapse">
+              <table className="min-w-[1140px] sm:min-w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-gray-200 bg-slate-50 text-slate-500 font-bold">
                     <th className="p-4 w-28">
@@ -560,7 +574,7 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
                         </span>
                       </button>
                     </th>
-                    <th className="p-4 w-52">
+                    <th className="p-4 min-w-[200px] w-56">
                       <button
                         type="button"
                         onClick={() => handleSort('customer')}
@@ -570,6 +584,19 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
                         <span className="inline-flex flex-col leading-none text-[8px]">
                           <span className={sortColumn === 'customer' && sortDirection === 'asc' ? 'text-slate-700' : 'text-slate-300'}>▲</span>
                           <span className={sortColumn === 'customer' && sortDirection === 'desc' ? 'text-slate-700' : 'text-slate-300'}>▼</span>
+                        </span>
+                      </button>
+                    </th>
+                    <th className="p-4 w-52">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('site')}
+                        className="inline-flex items-center gap-1"
+                      >
+                        <span>{t.thSite}</span>
+                        <span className="inline-flex flex-col leading-none text-[8px]">
+                          <span className={sortColumn === 'site' && sortDirection === 'asc' ? 'text-slate-700' : 'text-slate-300'}>▲</span>
+                          <span className={sortColumn === 'site' && sortDirection === 'desc' ? 'text-slate-700' : 'text-slate-300'}>▼</span>
                         </span>
                       </button>
                     </th>
@@ -583,6 +610,19 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
                         <span className="inline-flex flex-col leading-none text-[8px]">
                           <span className={sortColumn === 'proposal' && sortDirection === 'asc' ? 'text-slate-700' : 'text-slate-300'}>▲</span>
                           <span className={sortColumn === 'proposal' && sortDirection === 'desc' ? 'text-slate-700' : 'text-slate-300'}>▼</span>
+                        </span>
+                      </button>
+                    </th>
+                    <th className="p-4">
+                      <button
+                        type="button"
+                        onClick={() => handleSort('paymentTerms')}
+                        className="inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <span>{t.thPaymentTerms}</span>
+                        <span className="inline-flex flex-col leading-none text-[8px]">
+                          <span className={sortColumn === 'paymentTerms' && sortDirection === 'asc' ? 'text-slate-700' : 'text-slate-300'}>▲</span>
+                          <span className={sortColumn === 'paymentTerms' && sortDirection === 'desc' ? 'text-slate-700' : 'text-slate-300'}>▼</span>
                         </span>
                       </button>
                     </th>
@@ -630,7 +670,7 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
                 <tbody className="divide-y divide-gray-100">
             {filteredEstimates.length === 0 ? (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-slate-500 font-medium">{t.noRecords}</td>
+                <td colSpan={8} className="p-8 text-center text-slate-500 font-medium">{t.noRecords}</td>
               </tr>
             ) : (
               paginatedEstimates.map((estimate) => (
@@ -638,23 +678,29 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
                   <td className="p-4 w-28 text-slate-700 whitespace-nowrap">
                     {new Date(estimate.created_at).toLocaleDateString(isEs ? 'es-ES' : 'en-US')}
                   </td>
-                  <td className="p-4">
-                    <span className="font-bold text-slate-900">
+                  <td className="p-4 min-w-[200px] w-56">
+                    <span className="font-normal text-slate-900">
                       {`${estimate.customers.first_name} ${estimate.customers.last_name}`.trim()}
                     </span>
-                    <span className="block text-[10px] text-slate-500 mt-0.5">
+                  </td>
+                  <td className="p-4">
+                    <span className={estimate.properties?.street_address ? 'text-slate-700' : 'text-slate-400 italic'}>
                       {estimate.properties?.street_address || t.noProperty}
                     </span>
                   </td>
                   <td className="p-4 w-52">
-                    <span className="font-semibold text-slate-900 block truncate" title={estimate.title}>
+                    <span className="font-normal text-slate-900 block truncate" title={estimate.title}>
                       {estimate.title}
                     </span>
+                  </td>
+                  <td className="p-4">
                     {estimate.payment_terms ? (
-                      <span className="inline-block mt-1 text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200">
+                      <span className="font-normal text-slate-700">
                         {estimate.payment_terms}
                       </span>
-                    ) : null}
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
                   </td>
                   <td className="p-4 text-right font-bold text-slate-800 whitespace-nowrap">${estimate.estimated_amount.toFixed(2)}</td>
                   <td className="p-4 text-center whitespace-nowrap">

@@ -5,12 +5,12 @@ import Link from 'next/link';
 import { markInvoiceAsPaid, sendInvoiceOverdueReminderAction } from '@/app/actions';
 import { getTranslations } from '@/lib/translations';
 import { formatCurrency, normalizeCurrencyCode } from '@/lib/currency';
-import { AlertCircle, CheckCircle2, Filter, Plus, Image as ImageIcon } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Filter, Plus } from 'lucide-react';
 import EditInvoiceModal from './EditInvoiceModal';
 import InvoiceRowActions from './InvoiceRowActions';
 
 type FilterType = 'all' | 'unpaid' | 'paid';
-type SortColumn = 'customer' | 'date' | 'tax' | 'total' | 'status';
+type SortColumn = 'customer' | 'type' | 'notes' | 'date' | 'tax' | 'total' | 'status';
 type SortDirection = 'asc' | 'desc';
 
 interface InvoiceRow {
@@ -103,6 +103,8 @@ export default function InvoicesLedgerTable({
       ).toLowerCase();
     };
     const getDate = (inv: InvoiceRow) => new Date(inv.due_date || 0).getTime();
+    const getInvoiceType = (inv: InvoiceRow) => (inv.invoice_type || 'standard').toLowerCase();
+    const getNotes = (inv: InvoiceRow) => (inv.notes || '').trim().toLowerCase();
     const getTax = (inv: InvoiceRow) => Number(inv.tax_amount || 0);
     const getTotal = (inv: InvoiceRow) => Number(inv.total_amount || 0);
     const getStatus = (inv: InvoiceRow) => (inv.status === 'paid' ? 2 : 1);
@@ -112,6 +114,10 @@ export default function InvoicesLedgerTable({
 
       if (sortColumn === 'customer') {
         result = getCustomerName(a).localeCompare(getCustomerName(b));
+      } else if (sortColumn === 'type') {
+        result = getInvoiceType(a).localeCompare(getInvoiceType(b));
+      } else if (sortColumn === 'notes') {
+        result = getNotes(a).localeCompare(getNotes(b));
       } else if (sortColumn === 'date') {
         result = getDate(a) - getDate(b);
       } else if (sortColumn === 'tax') {
@@ -293,10 +299,22 @@ export default function InvoicesLedgerTable({
                     {renderSortIndicator('date')}
                   </button>
                 </th>
-                <th className="px-4 py-3">
+                <th className="px-4 py-3 min-w-[180px]">
                   <button type="button" onClick={() => handleSort('customer')} className="inline-flex items-center gap-1">
-                    <span>{translations.dashboard.customerCrm}</span>
+                    <span>{isEs ? 'Cliente' : 'Customer'}</span>
                     {renderSortIndicator('customer')}
+                  </button>
+                </th>
+                <th className="px-4 py-3">
+                  <button type="button" onClick={() => handleSort('type')} className="inline-flex items-center gap-1">
+                    <span>{isEs ? 'Tipo' : 'Type'}</span>
+                    {renderSortIndicator('type')}
+                  </button>
+                </th>
+                <th className="px-4 py-3">
+                  <button type="button" onClick={() => handleSort('notes')} className="inline-flex items-center gap-1">
+                    <span>{isEs ? 'Notas' : 'Notes'}</span>
+                    {renderSortIndicator('notes')}
                   </button>
                 </th>
                 <th className="px-4 py-3 text-right">
@@ -306,11 +324,8 @@ export default function InvoicesLedgerTable({
                   </button>
                 </th>
                 <th className="px-4 py-3 text-right">
-                  <span>{isEs ? 'Pago' : 'Payment'}</span>
-                </th>
-                <th className="px-4 py-3 text-right">
                   <button type="button" onClick={() => handleSort('status')} className="inline-flex items-center gap-1 justify-end">
-                    <span>{translations.dashboard.paymentStatus}</span>
+                    <span>{translations.dashboard.status}</span>
                     {renderSortIndicator('status')}
                   </button>
                 </th>
@@ -332,54 +347,32 @@ export default function InvoicesLedgerTable({
                     <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap table-date-column">
                       {new Date(inv.due_date).toLocaleDateString(isEs ? 'es-ES' : 'en-US')}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-700">
-                      <div className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-slate-900">{customerName}</span>
-                          {inv.invoice_type === 'deposit' && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-slate-100 text-slate-600 border border-slate-200">
-                              {isEs ? 'Anticipo' : 'Deposit'}
-                            </span>
-                          )}
-                          {inv.invoice_type === 'final' && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-slate-100 text-slate-600 border border-slate-200">
-                              {isEs ? 'Saldo' : 'Final'}
-                            </span>
-                          )}
-                          {inv.photos && inv.photos.length > 0 && (
-                            <span
-                              title={isEs ? `${inv.photos.length} fotos adjuntas` : `${inv.photos.length} photos attached`}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            >
-                              <ImageIcon className="w-2.5 h-2.5" />
-                              {inv.photos.length}
-                            </span>
-                          )}
-                        </div>
-                        {inv.notes && (
-                          <span className="text-[11px] text-slate-400 font-normal truncate max-w-xs">
-                            {inv.notes}
-                          </span>
-                        )}
-                      </div>
+                    <td className="px-4 py-3 text-xs text-slate-900 font-normal min-w-[180px]">
+                      {customerName}
                     </td>
-                    <td className="px-4 py-3 text-xs text-right font-bold text-slate-800 whitespace-nowrap">{formatCurrency(Number(inv.total_amount || 0), rowCurrency)}</td>
-                    <td className="px-4 py-3 text-right">
-                      {inv.status !== 'paid' && inv.stripe_payment_url ? (
-                        <a
-                          href={inv.stripe_payment_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-sky-700 transition hover:bg-sky-100"
-                        >
-                          {isEs ? 'Cobrar' : 'Pay Link'}
-                        </a>
-                      ) : (
-                        <span className="text-[10px] uppercase tracking-wider text-slate-300">
-                          {isEs ? 'N/A' : 'N/A'}
+                    <td className="px-4 py-3 text-xs text-slate-700 font-normal">
+                      {inv.invoice_type === 'deposit'
+                        ? isEs
+                          ? 'Anticipo'
+                          : 'Deposit'
+                        : inv.invoice_type === 'final'
+                          ? isEs
+                            ? 'Saldo'
+                            : 'Final'
+                          : isEs
+                            ? 'Estándar'
+                            : 'Standard'}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-600 font-normal">
+                      {inv.notes ? (
+                        <span className="block truncate max-w-xs" title={inv.notes}>
+                          {inv.notes}
                         </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
                       )}
                     </td>
+                    <td className="px-4 py-3 text-xs text-right font-bold text-slate-800 whitespace-nowrap">{formatCurrency(Number(inv.total_amount || 0), rowCurrency)}</td>
                     <td className="px-4 py-3 text-right">
                       {inv.status === 'paid' ? (
                         <span className="text-[10px] uppercase tracking-wider font-bold bg-gray-100 text-gray-500 px-2 py-1 rounded-md border border-gray-200 shadow-xs select-none">
