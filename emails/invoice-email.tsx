@@ -169,22 +169,6 @@ export default function InvoiceEmail({
                     {formattedDueDate}
                   </td>
                 </tr>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                    <strong>Service:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {safeServiceName}
-                  </td>
-                </tr>
-                <tr>
-                  <td style={{ padding: '4px 8px 4px 0', color: '#64748b' }}>
-                    <strong>Currency:</strong>
-                  </td>
-                  <td style={{ padding: '4px 0', color: '#0f172a', fontWeight: 600 }}>
-                    {normalizedCurrency}
-                  </td>
-                </tr>
               </tbody>
             </table>
           </div>
