@@ -141,12 +141,12 @@ export default function CustomerInvoicesTable({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">{translations.dashboard.invoicesAndLedger}</h2>
         <button
           type="button"
           onClick={() => setIsCreateModalOpen(true)}
-          className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition shadow-sm inline-flex items-center justify-center gap-1.5"
+          className="w-full sm:w-auto cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition shadow-sm inline-flex items-center justify-center gap-1.5"
         >
           <Plus className="w-3.5 h-3.5 text-white" />
           <span>{isEs ? 'Nueva Factura' : 'New Invoice'}</span>
