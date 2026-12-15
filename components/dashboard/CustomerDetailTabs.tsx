@@ -194,6 +194,13 @@ export default function CustomerDetailTabs({
               customerId={customerId}
               customerName={customerDisplayName}
               customerEmail={customer?.email || null}
+              customerJobs={(customerJobs || []).map((job) => ({
+                id: job.id,
+                customer_id: customerId,
+                job_type: job.job_type,
+                scheduled_date: job.scheduled_date ?? null,
+                cost_amount: job.cost_amount ?? null,
+              }))}
               locale={locale}
               orgTaxRatePercent={orgTaxRatePercent}
             />

@@ -56,11 +56,45 @@ export default async function NewInvoicePage({
       .order('name', { ascending: true }),
   ]);
 
+  const customerIds = (customers || []).map((c) => c.id);
+  const { data: properties } = customerIds.length
+    ? await supabase
+        .from('properties')
+        .select('id, customer_id')
+        .in('customer_id', customerIds)
+    : { data: [] as Array<{ id: string; customer_id: string }> };
+
+  const propertyCustomerMap = new Map<string, string>();
+  (properties || []).forEach((p) => {
+    propertyCustomerMap.set(p.id, p.customer_id);
+  });
+  const propertyIds = (properties || []).map((p) => p.id);
+
+  const { data: rawJobs } = propertyIds.length
+    ? await supabase
+        .from('jobs')
+        .select('id, job_type, scheduled_date, cost_amount, status, property_id')
+        .in('property_id', propertyIds)
+        .neq('status', 'archived')
+        .order('scheduled_date', { ascending: false })
+    : { data: [] as Array<{ id: string; job_type: string; scheduled_date: string | null; cost_amount: number | null; status: string | null; property_id: string }> };
+
+  const jobs = (rawJobs || [])
+    .map((job) => ({
+      id: job.id,
+      customer_id: propertyCustomerMap.get(job.property_id) || '',
+      job_type: job.job_type,
+      scheduled_date: job.scheduled_date ?? null,
+      cost_amount: job.cost_amount ?? null,
+    }))
+    .filter((job) => Boolean(job.customer_id));
+
   return (
     <InvoiceEditor
       locale={locale}
       customers={customers || []}
       services={services || []}
+      jobs={jobs}
       orgTaxRatePercent={Number(org.invoice_tax_rate_percent ?? 0)}
       orgCurrencyCode={org.invoice_currency_code || 'USD'}
       preselectedCustomerId={resolvedSearchParams.customerId}

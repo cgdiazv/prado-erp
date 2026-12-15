@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { createStandaloneInvoice } from '@/app/actions';
 import { formatCurrency, normalizeCurrencyCode } from '@/lib/currency';
-import type { CustomerOption, ServiceOption } from '@/components/dashboard/CreateInvoiceModal';
+import type { CustomerOption, ServiceOption, InvoiceJobOption } from '@/components/dashboard/CreateInvoiceModal';
 
 interface PhotoItem {
   id: string;
@@ -30,6 +30,7 @@ interface InvoiceEditorProps {
   locale: string;
   customers: CustomerOption[];
   services: ServiceOption[];
+  jobs?: InvoiceJobOption[];
   orgTaxRatePercent?: number;
   orgCurrencyCode?: string | null;
   preselectedCustomerId?: string;
@@ -100,6 +101,7 @@ export default function InvoiceEditor({
   locale,
   customers = [],
   services = [],
+  jobs = [],
   orgTaxRatePercent = 8.25,
   orgCurrencyCode = 'USD',
   preselectedCustomerId = '',
@@ -120,6 +122,7 @@ export default function InvoiceEditor({
   const customerComboboxRef = useRef<HTMLDivElement>(null);
 
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
+  const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [serviceName, setServiceName] = useState('');
   const [dueDate, setDueDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [baseAmount, setBaseAmount] = useState<string>('');
@@ -326,6 +329,9 @@ export default function InvoiceEditor({
     try {
       const formData = new FormData();
       formData.append('customerId', selectedCustomerId);
+      if (selectedJobId) {
+        formData.append('jobId', selectedJobId);
+      }
       formData.append('serviceName', serviceName.trim());
       formData.append('baseAmount', parsedBase.toString());
       formData.append('taxRatePercent', taxRatePercent.toString());
@@ -532,6 +538,7 @@ export default function InvoiceEditor({
                               type="button"
                               onClick={() => {
                                 setSelectedCustomerId(c.id);
+                                setSelectedJobId('');
                                 setCustomerSearchTerm('');
                                 setIsCustomerDropdownOpen(false);
                               }}
@@ -584,6 +591,44 @@ export default function InvoiceEditor({
                   </select>
                 </div>
               </div>
+
+              {/* Optional Linked Job (for organizing uploaded photos into that Job's folder) */}
+              {selectedCustomerId && jobs.some((job) => !job.customer_id || job.customer_id === selectedCustomerId) && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {isEs ? 'Vincular a un Job (Opcional)' : 'Link to Job (Optional)'}
+                  </label>
+                  <select
+                    value={selectedJobId}
+                    onChange={(e) => {
+                      const nextJobId = e.target.value;
+                      setSelectedJobId(nextJobId);
+                      const matched = jobs.find((j) => j.id === nextJobId);
+                      if (matched) {
+                        if (!serviceName.trim() && matched.job_type) {
+                          setServiceName(matched.job_type);
+                        }
+                        if (!baseAmount && matched.cost_amount != null && Number(matched.cost_amount) > 0) {
+                          setBaseAmount(Number(matched.cost_amount).toFixed(2));
+                        }
+                      }
+                    }}
+                    className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition outline-none"
+                  >
+                    <option value="">
+                      {isEs ? 'Sin job vinculado (opcional)' : 'No linked job (optional)'}
+                    </option>
+                    {jobs
+                      .filter((job) => !job.customer_id || job.customer_id === selectedCustomerId)
+                      .map((job) => (
+                        <option key={job.id} value={job.id}>
+                          {job.job_type}
+                          {job.scheduled_date ? ` • ${job.scheduled_date}` : ''}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               {/* Service Description */}
               <div>

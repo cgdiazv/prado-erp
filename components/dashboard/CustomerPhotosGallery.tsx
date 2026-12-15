@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Folder,
   FolderPlus,
@@ -52,6 +52,14 @@ export default function CustomerPhotosGallery({
   const [folders, setFolders] = useState<CustomerPhotoFolder[]>(initialFolders);
   const [photos, setPhotos] = useState<CustomerPhotoItem[]>(initialPhotos);
   const [selectedView, setSelectedView] = useState<SelectedView>('all');
+
+  useEffect(() => {
+    setFolders(initialFolders);
+  }, [initialFolders]);
+
+  useEffect(() => {
+    setPhotos(initialPhotos);
+  }, [initialPhotos]);
 
   // Create folder UI state
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);

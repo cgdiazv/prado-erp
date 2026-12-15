@@ -36,6 +36,14 @@ export interface ServiceOption {
   base_price: number | null;
 }
 
+export interface InvoiceJobOption {
+  id: string;
+  customer_id?: string | null;
+  job_type: string;
+  scheduled_date?: string | null;
+  cost_amount?: number | null;
+}
+
 export type InvoiceCustomerOption = CustomerOption;
 export type InvoiceServiceOption = ServiceOption;
 
@@ -45,6 +53,7 @@ interface CreateInvoiceModalProps {
   onSuccess?: (createdInvoice: any) => void;
   customers?: CustomerOption[];
   services?: ServiceOption[];
+  jobs?: InvoiceJobOption[];
   defaultCustomerId?: string;
   defaultCustomerName?: string;
   defaultCustomerEmail?: string | null;
@@ -128,6 +137,7 @@ export default function CreateInvoiceModal({
   onSuccess,
   customers = [],
   services = [],
+  jobs = [],
   defaultCustomerId = '',
   defaultCustomerName = '',
   defaultCustomerEmail = null,
@@ -155,6 +165,7 @@ export default function CreateInvoiceModal({
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(defaultCustomerId);
   const [selectedServiceId, setSelectedServiceId] = useState<string>('');
+  const [selectedJobId, setSelectedJobId] = useState<string>('');
   const [customerSearch, setCustomerSearch] = useState<string>('');
   const [serviceName, setServiceName] = useState('');
   const [dueDate, setDueDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
@@ -390,6 +401,9 @@ export default function CreateInvoiceModal({
     try {
       const formData = new FormData();
       formData.append('customerId', targetCustomerId);
+      if (selectedJobId) {
+        formData.append('jobId', selectedJobId);
+      }
       formData.append('serviceName', serviceName.trim() || (isEs ? 'Servicio General' : 'General Service'));
       formData.append('baseAmount', parsedBase.toString());
       formData.append('taxRatePercent', taxRatePercent.toString());
@@ -570,6 +584,43 @@ export default function CreateInvoiceModal({
 
               {/* Service Description & Invoice Type */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {jobs.filter((job) => !job.customer_id || job.customer_id === (defaultCustomerId || selectedCustomerId)).length > 0 && (
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      {isEs ? 'Vincular a un Job (Opcional)' : 'Link to Job (Optional)'}
+                    </label>
+                    <select
+                      value={selectedJobId}
+                      onChange={(e) => {
+                        const nextJobId = e.target.value;
+                        setSelectedJobId(nextJobId);
+                        const matched = jobs.find((j) => j.id === nextJobId);
+                        if (matched) {
+                          if (!serviceName.trim() && matched.job_type) {
+                            setServiceName(matched.job_type);
+                          }
+                          if (!baseAmount && matched.cost_amount != null && Number(matched.cost_amount) > 0) {
+                            setBaseAmount(Number(matched.cost_amount).toFixed(2));
+                          }
+                        }
+                      }}
+                      className="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-800"
+                    >
+                      <option value="">
+                        {isEs ? 'Sin job vinculado (opcional)' : 'No linked job (optional)'}
+                      </option>
+                      {jobs
+                        .filter((job) => !job.customer_id || job.customer_id === (defaultCustomerId || selectedCustomerId))
+                        .map((job) => (
+                          <option key={job.id} value={job.id}>
+                            {job.job_type}
+                            {job.scheduled_date ? ` • ${job.scheduled_date}` : ''}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+
                 <div className="space-y-1.5 sm:col-span-2">
                   <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-emerald-600" />

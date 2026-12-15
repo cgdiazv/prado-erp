@@ -559,3 +559,106 @@ export async function deleteCustomerPhoto(
   if (!saved.success) return { error: saved.error };
   return { success: true };
 }
+
+export interface SyncPhotoInput {
+  storagePath: string;
+  publicUrl: string;
+  fileName: string;
+  caption?: string | null;
+  fileSizeBytes: number | null;
+  mimeType: string | null;
+}
+
+export async function findOrCreateJobPhotoFolder(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  adminClient: SupabaseClient<any>,
+  params: {
+    organizationId: string;
+    customerId: string;
+    userId: string;
+    jobId: string;
+    folderName: string;
+  }
+): Promise<{ folder?: CustomerPhotoFolder; error?: string }> {
+  const { data: existing, error: selectErr } = await adminClient
+    .from('customer_photo_folders')
+    .select('id, organization_id, customer_id, job_id, name, created_at, updated_at')
+    .eq('organization_id', params.organizationId)
+    .eq('customer_id', params.customerId)
+    .eq('job_id', params.jobId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!selectErr && existing) {
+    return { folder: existing as CustomerPhotoFolder };
+  }
+
+  if (selectErr && isMissingPhotosTableError(selectErr)) {
+    const bundle = await loadManifestFallback(adminClient, params.organizationId, params.customerId);
+    const matched = bundle.folders.find((f) => f.job_id === params.jobId);
+    if (matched) {
+      return { folder: matched };
+    }
+  }
+
+  return createCustomerPhotoFolder(adminClient, {
+    organizationId: params.organizationId,
+    customerId: params.customerId,
+    userId: params.userId,
+    name: params.folderName,
+    jobId: params.jobId,
+  });
+}
+
+export async function syncUploadedPhotosToCustomerGallery(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  adminClient: SupabaseClient<any>,
+  params: {
+    organizationId: string;
+    customerId: string;
+    userId: string;
+    jobId?: string | null;
+    jobFolderName?: string | null;
+    photos: SyncPhotoInput[];
+  }
+): Promise<{ folderId: string | null; photos?: CustomerPhotoItem[]; error?: string }> {
+  if (!params.photos || params.photos.length === 0) {
+    return { folderId: null, photos: [] };
+  }
+
+  let folderId: string | null = null;
+  if (params.jobId) {
+    const folderRes = await findOrCreateJobPhotoFolder(adminClient, {
+      organizationId: params.organizationId,
+      customerId: params.customerId,
+      userId: params.userId,
+      jobId: params.jobId,
+      folderName: (params.jobFolderName || '').trim() || 'Job Photos',
+    });
+    if (folderRes.folder?.id) {
+      folderId = folderRes.folder.id;
+    }
+  }
+
+  const insertRes = await insertCustomerPhotos(adminClient, {
+    organizationId: params.organizationId,
+    customerId: params.customerId,
+    userId: params.userId,
+    items: params.photos.map((photo) => ({
+      folderId,
+      storagePath: photo.storagePath,
+      publicUrl: photo.publicUrl,
+      fileName: photo.fileName,
+      caption: photo.caption || null,
+      fileSizeBytes: photo.fileSizeBytes,
+      mimeType: photo.mimeType,
+    })),
+  });
+
+  if (insertRes.error) {
+    return { folderId, error: insertRes.error };
+  }
+
+  return { folderId, photos: insertRes.photos || [] };
+}

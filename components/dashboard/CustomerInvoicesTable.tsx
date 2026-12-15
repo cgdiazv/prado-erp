@@ -7,7 +7,7 @@ import { getTranslations } from '@/lib/translations';
 import { formatCurrency, normalizeCurrencyCode } from '@/lib/currency';
 import { Printer, Pencil, Plus } from 'lucide-react';
 import EditInvoiceModal from './EditInvoiceModal';
-import CreateInvoiceModal from './CreateInvoiceModal';
+import CreateInvoiceModal, { type InvoiceJobOption } from './CreateInvoiceModal';
 
 interface InvoiceRow {
   id: string;
@@ -29,6 +29,7 @@ interface CustomerInvoicesTableProps {
   customerId: string;
   customerName?: string;
   customerEmail?: string | null;
+  customerJobs?: InvoiceJobOption[];
   locale?: string;
   orgTaxRatePercent?: number;
 }
@@ -42,6 +43,7 @@ export default function CustomerInvoicesTable({
   customerId,
   customerName,
   customerEmail,
+  customerJobs = [],
   locale = 'en',
   orgTaxRatePercent,
 }: CustomerInvoicesTableProps) {
@@ -394,6 +396,7 @@ export default function CustomerInvoicesTable({
           isOpen={isCreateModalOpen}
           onClose={() => setIsCreateModalOpen(false)}
           customers={[{ id: customerId, first_name: customerName, email: customerEmail }]}
+          jobs={customerJobs}
           defaultCustomerId={customerId}
           locale={locale}
           orgTaxRatePercent={orgTaxRatePercent}

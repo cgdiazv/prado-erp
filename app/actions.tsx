@@ -31,6 +31,7 @@ import { formatDocumentNumber, normalizeDocumentEmailHeaderColor } from '@/lib/d
 import { loadCustomLaborRates } from '@/lib/customLaborRates';
 import { loadCustomMaterialsCatalog } from '@/lib/customMaterialsCatalog';
 import { reserveDocumentNumber } from '@/lib/documentNumbers';
+import { syncUploadedPhotosToCustomerGallery, type SyncPhotoInput } from '@/lib/customerPhotos';
 import {
   isMissingLineItemsColumnError,
   loadQuoteInternalCostsFallback,
@@ -631,6 +632,7 @@ export async function completeJob(
   jobId: string,
   completionData?: {
     photoUrls?: string[];
+    uploadedPhotos?: SyncPhotoInput[];
     notes?: string;
     completionDate?: string;
     attachments?: Array<{ filename: string; content: Buffer }>;
@@ -720,6 +722,33 @@ export async function completeJob(
       };
     }
     console.warn('Job completion photos or notes were not saved:', updateError.message);
+  }
+
+  // 2a. Sync uploaded job completion photos into Customer's Job Photos folder
+  if (completionData?.uploadedPhotos && completionData.uploadedPhotos.length > 0) {
+    const jobCustomerId = job.properties?.customer_id || job.properties?.customers?.id || null;
+    if (jobCustomerId) {
+      try {
+        const adminClient = createAdminClient();
+        const folderDateSuffix = job.scheduled_date ? ` (${job.scheduled_date})` : '';
+        const jobFolderName = `${job.job_type || 'Completed Job'}${folderDateSuffix}`;
+        await syncUploadedPhotosToCustomerGallery(adminClient, {
+          organizationId: org.id,
+          customerId: jobCustomerId,
+          userId: user?.id || org.id,
+          jobId: job.id,
+          jobFolderName,
+          photos: completionData.uploadedPhotos.map((photo) => ({
+            ...photo,
+            caption: completionData.notes?.trim() || photo.caption || null,
+          })),
+        });
+        revalidatePath(`/dashboard/customers/${jobCustomerId}`);
+        revalidatePath(`/[lng]/dashboard/customers/${jobCustomerId}`);
+      } catch (gallerySyncErr) {
+        console.warn('Failed to sync job completion photos to customer gallery:', gallerySyncErr);
+      }
+    }
   }
 
   // 2b. Automatically log Subcontractor Payout expense if applicable
@@ -1150,12 +1179,7 @@ export async function completeJobWithPhotos(formData: FormData) {
 
   if (!user) return { error: 'Unauthorized' };
 
-  const { data: org } = await supabase
-    .from('organizations')
-    .select('id')
-    .eq('owner_id', user.id)
-    .single();
-
+  const { organization: org } = await getUserOrganization(user.id);
   const orgId = org?.id;
   const adminClient = createAdminClient();
   const bucket = process.env.SUPABASE_JOB_PHOTOS_BUCKET || 'job-photos';
@@ -1175,6 +1199,7 @@ export async function completeJobWithPhotos(formData: FormData) {
   }
 
   const photoUrls: string[] = [];
+  const uploadedPhotos: SyncPhotoInput[] = [];
   const attachments: Array<{ filename: string; content: Buffer }> = [];
   let photoUploadFailed = false;
 
@@ -1202,6 +1227,13 @@ export async function completeJobWithPhotos(formData: FormData) {
         const { data: publicData } = adminClient.storage.from(bucket).getPublicUrl(objectPath);
         if (publicData?.publicUrl) {
           photoUrls.push(publicData.publicUrl);
+          uploadedPhotos.push({
+            storagePath: objectPath,
+            publicUrl: publicData.publicUrl,
+            fileName: file.name || cleanFileName,
+            fileSizeBytes: file.size,
+            mimeType: file.type || 'image/jpeg',
+          });
         }
         attachments.push({
           filename: `Completed-Job-${cleanFileName}`,
@@ -1223,6 +1255,7 @@ export async function completeJobWithPhotos(formData: FormData) {
 
   return await completeJob(jobId, {
     photoUrls,
+    uploadedPhotos,
     notes,
     completionDate,
     attachments,
@@ -2561,6 +2594,7 @@ export async function createStandaloneInvoice(formData: FormData) {
   const customerId = (formData.get('customerId') as string)?.trim();
   if (!customerId) return { error: 'Customer is required' };
 
+  const jobId = (formData.get('jobId') as string)?.trim() || null;
   const serviceName = (formData.get('serviceName') as string)?.trim() || 'General Service';
   const rawBase = parseFloat((formData.get('baseAmount') as string) || '0');
   const rawTaxRate = parseFloat((formData.get('taxRatePercent') as string) || '0');
@@ -2618,6 +2652,7 @@ export async function createStandaloneInvoice(formData: FormData) {
 
     // 5. Handle Photos Upload (if any)
     const photoUrls: string[] = [];
+    const uploadedPhotos: SyncPhotoInput[] = [];
     const attachments: Array<{ filename: string; content: Buffer }> = [];
     const bucket = process.env.SUPABASE_JOB_PHOTOS_BUCKET || 'job-photos';
 
@@ -2659,6 +2694,13 @@ export async function createStandaloneInvoice(formData: FormData) {
             const { data: publicData } = adminClient.storage.from(bucket).getPublicUrl(objectPath);
             if (publicData?.publicUrl) {
               photoUrls.push(publicData.publicUrl);
+              uploadedPhotos.push({
+                storagePath: objectPath,
+                publicUrl: publicData.publicUrl,
+                fileName: file.name || cleanFileName,
+                fileSizeBytes: file.size,
+                mimeType: file.type || 'image/jpeg',
+              });
             }
             attachments.push({
               filename: `Invoice-WorkPhoto-${i + 1}.${extension}`,
@@ -2677,6 +2719,7 @@ export async function createStandaloneInvoice(formData: FormData) {
     const invoiceInsertPayload: Record<string, any> = {
       organization_id: org.id,
       customer_id: customer.id,
+      job_id: jobId,
       invoice_number: invoiceNumber,
       due_date: dueDate,
       status: 'unpaid',
@@ -2696,6 +2739,7 @@ export async function createStandaloneInvoice(formData: FormData) {
 
     if (invError && (invError.message?.includes('schema cache') || invError.message?.includes('column') || (invError as any).code === '42703')) {
       delete invoiceInsertPayload.photos;
+      delete invoiceInsertPayload.job_id;
       delete invoiceInsertPayload.invoice_type;
       delete invoiceInsertPayload.notes;
       const retry = await adminClient
@@ -2709,6 +2753,49 @@ export async function createStandaloneInvoice(formData: FormData) {
 
     if (invError || !invoiceRecord) {
       return { error: invError?.message || 'Failed to create invoice.' };
+    }
+
+    // 6b. Sync uploaded invoice photos into Customer's Job Photos gallery (into linked Job folder when linked)
+    if (uploadedPhotos.length > 0) {
+      try {
+        let linkedJobId: string | null = null;
+        let linkedJobFolderName: string | null = null;
+
+        if (jobId) {
+          const { data: linkedJob } = await adminClient
+            .from('jobs')
+            .select('id, job_type, scheduled_date, properties(customer_id)')
+            .eq('id', jobId)
+            .maybeSingle();
+
+          const linkedProperty = Array.isArray(linkedJob?.properties)
+            ? linkedJob.properties[0]
+            : linkedJob?.properties;
+
+          if (linkedJob && linkedProperty?.customer_id === customer.id) {
+            linkedJobId = linkedJob.id;
+            const dateSuffix = linkedJob.scheduled_date ? ` (${linkedJob.scheduled_date})` : '';
+            linkedJobFolderName = `${linkedJob.job_type || serviceName || 'Job'}${dateSuffix}`;
+          }
+        }
+
+        const formattedInvoiceNumber = formatDocumentNumber('invoice', invoiceRecord.invoice_number);
+        const photoCaption = notes || (formattedInvoiceNumber ? `Invoice ${formattedInvoiceNumber}` : serviceName) || null;
+
+        await syncUploadedPhotosToCustomerGallery(adminClient, {
+          organizationId: org.id,
+          customerId: customer.id,
+          userId: user.id,
+          jobId: linkedJobId,
+          jobFolderName: linkedJobFolderName,
+          photos: uploadedPhotos.map((photo) => ({
+            ...photo,
+            caption: photoCaption,
+          })),
+        });
+      } catch (gallerySyncErr) {
+        console.warn('Failed to sync invoice photos to customer gallery:', gallerySyncErr);
+      }
     }
 
     // 7. Stripe Checkout session generation (if online payments enabled)
