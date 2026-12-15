@@ -49,7 +49,7 @@ export default function PublicNavbar({
           {/* Logo brand */}
           <div className="flex items-center gap-3">
             <Link href={`/${locale}`} className="flex items-center gap-2 hover:opacity-95 transition cursor-pointer">
-              <PradoLogo theme={theme} size="md" subtitle="JOB & FIELD OPERATIONS" />
+              <PradoLogo theme={theme} size="md" subtitle="Field Service Management" />
             </Link>
           </div>
 
@@ -146,7 +146,7 @@ export default function PublicNavbar({
           >
             <div>
               <div className="flex justify-between items-center mb-8 pb-4 border-b border-gray-100">
-                <PradoLogo theme={theme} size="sm" subtitle="JOB & FIELD OPERATIONS" />
+                <PradoLogo theme={theme} size="sm" subtitle="Field Service Management" />
                 <button
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}

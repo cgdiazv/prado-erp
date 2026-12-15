@@ -3,10 +3,10 @@ import PublicSupportChatModal from "@/components/PublicSupportChatModal";
 
 export const metadata: Metadata = {
   title: {
-    default: "Prado Jobs | Streamlined Operations & Job Management",
-    template: "%s | Prado Jobs",
+    default: "Prado | Streamlined Operations & Job Management",
+    template: "%s | Prado",
   },
-  description: "Prado Jobs helps field service businesses quote, schedule, and invoice jobs from the field — in seconds, not spreadsheets.",
+  description: "Prado helps field service businesses quote, schedule, and invoice jobs from the field — in seconds, not spreadsheets.",
 };
 
 export default function LngLayout({

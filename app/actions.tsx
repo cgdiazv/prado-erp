@@ -3063,7 +3063,7 @@ export async function registerLiveMeetingAttendee(formData: FormData) {
     if (process.env.RESEND_API_KEY) {
       const resend = new Resend(process.env.RESEND_API_KEY);
       await resend.emails.send({
-        from: getResendFromAddress({ displayName: 'Prado Jobs Live Meeting' }),
+        from: getResendFromAddress({ displayName: 'Prado Live Meeting' }),
         to: 'info@pradojob.com',
         replyTo: email,
         subject: `[LIVE MEETING REGISTRO] ${name} - ${trade || companyName || 'Servicios en campo'}`,
@@ -3076,7 +3076,7 @@ export async function registerLiveMeetingAttendee(formData: FormData) {
           <p><strong>Oficio / Industria:</strong> ${trade || 'No especificado'}</p>
           ${question ? `<p><strong>Pregunta o duda para el vivo:</strong> ${question}</p>` : ''}
           <hr />
-          <p><small>Enviado desde la página de Live Meeting en Prado Jobs</small></p>
+          <p><small>Enviado desde la página de Live Meeting en Prado</small></p>
         `,
       });
     }

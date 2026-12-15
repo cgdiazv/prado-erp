@@ -75,9 +75,9 @@ export default function LiveMeetingPage() {
 
   // Google Calendar URL
   const googleCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
-    'Prado Jobs - Live Meeting: Control Total de tu Operación en Campo'
+    'Prado - Live Meeting: Control Total de tu Operación en Campo'
   )}&dates=20261006T000000Z%2F20261006T004500Z&details=${encodeURIComponent(
-    'Sesión práctica en vivo de 45 minutos con Prado Jobs: cómo generar cotizaciones en segundos, optimizar despacho y rutas en el mapa, y cobrar al terminar el trabajo.\n\nTransmisión: YouTube Live\nMás información: https://www.pradojob.com/live-meeting'
+    'Sesión práctica en vivo de 45 minutos con Prado: cómo generar cotizaciones en segundos, optimizar despacho y rutas en el mapa, y cobrar al terminar el trabajo.\n\nTransmisión: YouTube Live\nMás información: https://www.pradojob.com/live-meeting'
   )}&location=${encodeURIComponent('YouTube Live (Enlace enviado por correo)')}`;
 
   // Download .ics for Apple / Outlook
@@ -85,7 +85,7 @@ export default function LiveMeetingPage() {
     const icsContent = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Prado Jobs//Live Meeting//ES',
+      'PRODID:-//Prado//Live Meeting//ES',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'BEGIN:VEVENT',
@@ -93,7 +93,7 @@ export default function LiveMeetingPage() {
       'DTSTAMP:20260929T000000Z',
       'DTSTART:20261006T000000Z',
       'DTEND:20261006T004500Z',
-      'SUMMARY:Prado Jobs - Live Meeting: Control Total de tu Operación en Campo',
+      'SUMMARY:Prado - Live Meeting: Control Total de tu Operación en Campo',
       'DESCRIPTION:Sesión en vivo de 45 min: Cotizaciones en segundos\\, despacho y rutas eficientes en el mapa\\, cobros inmediatos y Q&A en tiempo real.',
       'LOCATION:YouTube Live',
       'STATUS:CONFIRMED',
@@ -154,11 +154,11 @@ export default function LiveMeetingPage() {
           <p className="text-sm md:text-base text-slate-300 leading-relaxed max-w-2xl mx-auto font-normal">
             {isEs ? (
               <>
-                Este <strong className="text-white font-semibold">lunes 5 de octubre a las 7:00 PM CT (Hora Centro US)</strong> estaré transmitiendo en vivo para mostrarte paso a paso cómo simplificar y tomar el control total de tu operación con <strong className="text-emerald-400 font-semibold">Prado Jobs</strong>.
+                Este <strong className="text-white font-semibold">lunes 5 de octubre a las 7:00 PM CT (Hora Centro US)</strong> estaré transmitiendo en vivo para mostrarte paso a paso cómo simplificar y tomar el control total de tu operación con <strong className="text-emerald-400 font-semibold">Prado</strong>.
               </>
             ) : (
               <>
-                This <strong className="text-white font-semibold">Monday, October 5th at 7:00 PM CT (US Central Time)</strong> I will be streaming live to show you step-by-step how to streamline and take full control of your operation with <strong className="text-emerald-400 font-semibold">Prado Jobs</strong>.
+                This <strong className="text-white font-semibold">Monday, October 5th at 7:00 PM CT (US Central Time)</strong> I will be streaming live to show you step-by-step how to streamline and take full control of your operation with <strong className="text-emerald-400 font-semibold">Prado</strong>.
               </>
             )}
           </p>

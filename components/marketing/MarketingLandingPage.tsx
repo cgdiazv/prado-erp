@@ -20,7 +20,6 @@ import {
   FileText,
   ClipboardCheck,
   Receipt,
-  Route,
   Wallet,
   Search,
   BookOpen,
@@ -153,7 +152,7 @@ export default function MarketingLandingPage({ locale = 'en' }: MarketingLanding
                   <span className="w-2.5 h-2.5 rounded-full bg-[#eaecf0]"></span>
                 </div>
                 <div className="text-[11px] text-[#667085] bg-[#f5f7fa] px-3 py-0.5 rounded-md font-mono border border-gray-100">
-                  Prado Jobs / Operations workspace
+                  Prado / Operations workspace
                 </div>
                 <div className="w-8"></div>
               </div>
@@ -372,46 +371,15 @@ export default function MarketingLandingPage({ locale = 'en' }: MarketingLanding
             </ul>
           </div>
 
-          {/* Right Dispatch Illustration */}
-          <div className="lg:col-span-7 bg-[#f5f7fa] rounded-2xl sm:rounded-3xl p-6 sm:p-8 border border-[#eaecf0]/80">
-            <div className="flex items-center justify-between pb-6">
-              <div className="flex items-center gap-2">
-                <Route className="w-5 h-5 text-[#0a9d73]" />
-                <span className="text-sm font-semibold text-[#101828]">
-                  {isEs ? 'Tu día, conectado' : 'Your day, connected'}
-                </span>
-              </div>
-              <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider">
-                {isEs ? 'FLUJO DE DESPACHO' : 'DISPATCH WORKFLOW'}
-              </span>
-            </div>
-
-            {/* High-res rendered Map Route from Figma */}
-            <div className="relative w-full aspect-[1392/560] bg-[#e5ebed] rounded-2xl overflow-hidden">
-              <Image
-                src="/marketing/dispatch_illustration_2x.png"
-                alt="Smart Dispatch Route Map"
-                fill
-                className="object-cover"
-                sizes="(max-width: 1024px) 100vw, 700px"
-              />
-            </div>
-
-            {/* 3 Route Stops Cards */}
-            <div className="grid grid-cols-3 gap-3 pt-6">
-              <div className="bg-white rounded-xl p-3 border border-[#eaecf0] shadow-2xs text-xs font-medium text-[#344054] flex items-center gap-2">
-                <span className="text-[#0a9d73] font-bold font-mono">01</span>
-                <span>{isEs ? 'Primera visita' : 'First visit'}</span>
-              </div>
-              <div className="bg-white rounded-xl p-3 border border-[#eaecf0] shadow-2xs text-xs font-medium text-[#344054] flex items-center gap-2">
-                <span className="text-[#0a9d73] font-bold font-mono">02</span>
-                <span>{isEs ? 'Siguiente propiedad' : 'Next property'}</span>
-              </div>
-              <div className="bg-white rounded-xl p-3 border border-[#eaecf0] shadow-2xs text-xs font-medium text-[#344054] flex items-center gap-2">
-                <span className="text-[#0a9d73] font-bold font-mono">03</span>
-                <span>{isEs ? 'Job final' : 'Final job'}</span>
-              </div>
-            </div>
+          {/* Right Dispatch Map Image (original card preserved in components/marketing/DispatchWorkflowCard.tsx) */}
+          <div className="lg:col-span-7 relative w-full aspect-[16/9] rounded-2xl sm:rounded-3xl overflow-hidden border border-[#eaecf0]/80 shadow-xs bg-[#f5f7fa]">
+            <Image
+              src="/marketing/dispatch_routing_map.jpg"
+              alt={isEs ? 'Mapa de despacho y optimización de rutas' : 'Smart dispatch and route optimization map'}
+              fill
+              className="object-cover"
+              sizes="(max-width: 1024px) 100vw, 700px"
+            />
           </div>
         </div>
       </section>
@@ -799,7 +767,7 @@ export default function MarketingLandingPage({ locale = 'en' }: MarketingLanding
             <div className="bg-white rounded-3xl p-8 border border-[#eaecf0] shadow-xs flex flex-col justify-between space-y-8">
               <div className="space-y-5">
                 <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
-                  PRADO JOBS
+                  PRADO
                 </span>
                 <h3 className="text-2xl font-semibold text-[#101828]">
                   {isEs ? 'Individual Operator' : 'Individual Operator'}
@@ -906,7 +874,7 @@ export default function MarketingLandingPage({ locale = 'en' }: MarketingLanding
             <div className="bg-white rounded-3xl p-8 border border-[#eaecf0] shadow-xs flex flex-col justify-between space-y-8">
               <div className="space-y-5">
                 <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
-                  PRADO JOBS
+                  PRADO
                 </span>
                 <h3 className="text-2xl font-semibold text-[#101828]">
                   {isEs ? 'Enterprise Operations' : 'Enterprise Operations'}

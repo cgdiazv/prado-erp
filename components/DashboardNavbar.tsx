@@ -243,7 +243,7 @@ export default function DashboardNavbar({
             )}
           </button>
           <Link href="/dashboard" className="hover:opacity-95 transition">
-            <PradoLogo theme="light" iconType="layers" />
+            <PradoLogo theme="light" iconType="layers" subtitle="Field Service Management" />
           </Link>
         </div>
 

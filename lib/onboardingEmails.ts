@@ -25,7 +25,7 @@ function buildDay1Html(companyName: string, dashboardUrl: string, tradeLabel: st
         <tr>
           <td style="background:linear-gradient(135deg,#009966 0%,#006644 100%);padding:32px 36px;text-align:center;">
             <div style="display:inline-block;background-color:rgba(255,255,255,0.12);padding:5px 14px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:#a7f3d0;margin-bottom:14px;border:1px solid rgba(255,255,255,0.15);">
-              Day 1 Tip &bull; Prado Jobs
+              Day 1 Tip &bull; Prado
             </div>
             <h1 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;">
               &#128293; Create your first Job in 60 seconds
@@ -40,7 +40,7 @@ function buildDay1Html(companyName: string, dashboardUrl: string, tradeLabel: st
               Hi <strong style="color:#0f172a;">${companyName}</strong>,
             </p>
             <p style="margin:0 0 20px 0;font-size:14px;color:#475569;line-height:1.6;">
-              The fastest way to see the value of Prado Jobs is to create your first real Job. It only takes about a minute and you'll see how scheduling, dispatch, and billing all connect automatically.
+              The fastest way to see the value of Prado is to create your first real Job. It only takes about a minute and you'll see how scheduling, dispatch, and billing all connect automatically.
             </p>
 
             <!-- STEPS -->
@@ -69,7 +69,7 @@ function buildDay1Html(companyName: string, dashboardUrl: string, tradeLabel: st
                       </td>
                       <td style="padding-left:4px;">
                         <div style="font-size:13px;font-weight:700;color:#1e293b;">Schedule a date &amp; assign a technician</div>
-                        <div style="font-size:12px;color:#64748b;margin-top:2px;">Prado Jobs notifies your tech automatically and puts the Job on the map.</div>
+                        <div style="font-size:12px;color:#64748b;margin-top:2px;">Prado notifies your tech automatically and puts the Job on the map.</div>
                       </td>
                     </tr>
                   </table>
@@ -112,7 +112,7 @@ function buildDay1Html(companyName: string, dashboardUrl: string, tradeLabel: st
         <!-- FOOTER -->
         <tr>
           <td style="background-color:#f8fafc;padding:20px 32px;border-top:1px solid #e2e8f0;text-align:center;">
-            <p style="margin:0;font-size:11px;color:#94a3b8;">Prado Jobs &mdash; Field Service Software &bull; <a href="${dashboardUrl}" style="color:#009966;text-decoration:none;">pradojob.com</a></p>
+            <p style="margin:0;font-size:11px;color:#94a3b8;">Prado &mdash; Field Service Software &bull; <a href="${dashboardUrl}" style="color:#009966;text-decoration:none;">pradojob.com</a></p>
           </td>
         </tr>
 
@@ -136,7 +136,7 @@ function buildDay3Html(companyName: string, dashboardUrl: string): string {
         <tr>
           <td style="background:linear-gradient(135deg,#009966 0%,#006644 100%);padding:32px 36px;text-align:center;">
             <div style="display:inline-block;background-color:rgba(255,255,255,0.12);padding:5px 14px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:#a7f3d0;margin-bottom:14px;border:1px solid rgba(255,255,255,0.15);">
-              Day 3 Tip &bull; Prado Jobs
+              Day 3 Tip &bull; Prado
             </div>
             <h1 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;">
               &#128101; Your team is one invite away
@@ -201,7 +201,7 @@ function buildDay3Html(companyName: string, dashboardUrl: string): string {
         <!-- FOOTER -->
         <tr>
           <td style="background-color:#f8fafc;padding:20px 32px;border-top:1px solid #e2e8f0;text-align:center;">
-            <p style="margin:0;font-size:11px;color:#94a3b8;">Prado Jobs &mdash; Field Service Software &bull; <a href="${dashboardUrl}" style="color:#009966;text-decoration:none;">pradojob.com</a></p>
+            <p style="margin:0;font-size:11px;color:#94a3b8;">Prado &mdash; Field Service Software &bull; <a href="${dashboardUrl}" style="color:#009966;text-decoration:none;">pradojob.com</a></p>
           </td>
         </tr>
 
@@ -225,7 +225,7 @@ function buildDay7Html(companyName: string, dashboardUrl: string): string {
         <tr>
           <td style="background:linear-gradient(135deg,#009966 0%,#006644 100%);padding:32px 36px;text-align:center;">
             <div style="display:inline-block;background-color:rgba(255,255,255,0.12);padding:5px 14px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:#a7f3d0;margin-bottom:14px;border:1px solid rgba(255,255,255,0.15);">
-              Day 7 Tip &bull; Prado Jobs
+              Day 7 Tip &bull; Prado
             </div>
             <h1 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.3px;">
               &#128181; Ready to send your first Invoice?
@@ -240,7 +240,7 @@ function buildDay7Html(companyName: string, dashboardUrl: string): string {
               Hi <strong style="color:#0f172a;">${companyName}</strong>,
             </p>
             <p style="margin:0 0 20px 0;font-size:14px;color:#475569;line-height:1.6;">
-              You've had a week to explore Prado Jobs. Now let's put it to work for real &mdash; sending a professional Invoice to a Customer takes less than two minutes.
+              You've had a week to explore Prado. Now let's put it to work for real &mdash; sending a professional Invoice to a Customer takes less than two minutes.
             </p>
 
             <!-- INVOICE FLOW CARD -->
@@ -265,7 +265,7 @@ function buildDay7Html(companyName: string, dashboardUrl: string): string {
             <!-- HIGHLIGHT STAT -->
             <div style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border-radius:12px;padding:16px 20px;margin-bottom:28px;border:1px solid #a7f3d0;text-align:center;">
               <p style="margin:0;font-size:13px;color:#065f46;line-height:1.5;">
-                &#128200; <strong>Businesses using Prado Jobs get paid 2&times; faster</strong> because Invoices go out the same day the Job is done.
+                &#128200; <strong>Businesses using Prado get paid 2&times; faster</strong> because Invoices go out the same day the Job is done.
               </p>
             </div>
 
@@ -292,7 +292,7 @@ function buildDay7Html(companyName: string, dashboardUrl: string): string {
         <!-- FOOTER -->
         <tr>
           <td style="background-color:#f8fafc;padding:20px 32px;border-top:1px solid #e2e8f0;text-align:center;">
-            <p style="margin:0;font-size:11px;color:#94a3b8;">Prado Jobs &mdash; Field Service Software &bull; <a href="${dashboardUrl}" style="color:#009966;text-decoration:none;">pradojob.com</a></p>
+            <p style="margin:0;font-size:11px;color:#94a3b8;">Prado &mdash; Field Service Software &bull; <a href="${dashboardUrl}" style="color:#009966;text-decoration:none;">pradojob.com</a></p>
           </td>
         </tr>
 
@@ -320,7 +320,7 @@ export async function scheduleOnboardingSequence({
   }
 
   const resend = new Resend(apiKey);
-  const from = getResendFromAddress({ displayName: 'Prado Jobs' });
+  const from = getResendFromAddress({ displayName: 'Prado' });
   const replyTo = process.env.RESEND_REPLY_TO_EMAIL || 'support@pradocommerce.com';
 
   const baseUrl = appBaseUrl.replace(/\/+$/, '');
