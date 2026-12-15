@@ -451,7 +451,7 @@ export default function PublicSupportChatModal() {
                   <p className="text-[10px] text-slate-500">{hoursLabel}</p>
                   <div className="mt-1 flex items-center justify-end gap-1.5">
                     <span
-                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                         isSupportOnline
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                           : 'border-amber-200 bg-amber-50 text-amber-700'
@@ -461,11 +461,11 @@ export default function PublicSupportChatModal() {
                         ? (isEs ? 'En línea' : 'Online')
                         : (isEs ? 'Fuera de horario' : 'Off hours')}
                     </span>
-                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">
+                    <span className="inline-flex items-center rounded-[5px] border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">
                       {statusLabel}
                     </span>
                     {ticketPriority ? (
-                      <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                      <span className="inline-flex items-center rounded-[5px] border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                         {ticketPriority}
                       </span>
                     ) : null}

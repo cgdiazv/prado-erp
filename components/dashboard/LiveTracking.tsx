@@ -162,7 +162,7 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
                         <span className="truncate">{vehicle.name}</span>
                       </span>
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                        className={`rounded-[5px] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                           vehicle.status === 'moving'
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                             : vehicle.status === 'alert'

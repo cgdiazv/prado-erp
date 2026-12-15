@@ -315,7 +315,7 @@ export default function SubscriptionBillingInvoicesCard({
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
+                          className={`inline-flex items-center rounded-[5px] border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
                         >
                           {badge.label}
                         </span>

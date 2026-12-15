@@ -384,7 +384,7 @@ export default function StripePayoutsView({
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${badge.className}`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-bold uppercase tracking-wider border ${badge.className}`}
                           >
                             {badge.label}
                           </span>
@@ -480,7 +480,7 @@ export default function StripePayoutsView({
                         </td>
                         <td className="px-4 py-3 text-xs">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                            className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-bold uppercase tracking-wider border ${
                               isPending
                                 ? 'bg-amber-50 text-amber-800 border-amber-200'
                                 : 'bg-emerald-50 text-emerald-700 border-emerald-200'

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { markInvoiceAsPaid } from '@/app/actions';
 import { getTranslations } from '@/lib/translations';
 import { formatCurrency, normalizeCurrencyCode } from '@/lib/currency';
@@ -35,6 +34,8 @@ interface CustomerInvoicesTableProps {
 }
 
 type StatusFilter = 'all' | 'paid' | 'unpaid';
+type SortColumn = 'date' | 'type' | 'notes' | 'total' | 'status';
+type SortDirection = 'asc' | 'desc';
 
 export default function CustomerInvoicesTable({
   invoices,
@@ -53,6 +54,8 @@ export default function CustomerInvoicesTable({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
+  const [sortColumn, setSortColumn] = useState<SortColumn>('date');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -64,8 +67,51 @@ export default function CustomerInvoicesTable({
     return rows.filter((invoice) => (invoice.status || '').toLowerCase() === statusFilter);
   }, [rows, statusFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
-  const paginatedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const sortedRows = useMemo(() => {
+    const getDate = (inv: InvoiceRow) => new Date(`${inv.due_date}T00:00:00`).getTime() || 0;
+    const getType = (inv: InvoiceRow) => (inv.invoice_type || 'standard').toLowerCase();
+    const getNotes = (inv: InvoiceRow) => (inv.notes || '').trim().toLowerCase();
+    const getTotal = (inv: InvoiceRow) => Number(inv.total_amount || 0);
+    const getStatus = (inv: InvoiceRow) => ((inv.status || '').toLowerCase() === 'paid' ? 2 : 1);
+
+    return [...filteredRows].sort((a, b) => {
+      let result = 0;
+
+      if (sortColumn === 'date') {
+        result = getDate(a) - getDate(b);
+      } else if (sortColumn === 'type') {
+        result = getType(a).localeCompare(getType(b));
+      } else if (sortColumn === 'notes') {
+        result = getNotes(a).localeCompare(getNotes(b));
+      } else if (sortColumn === 'total') {
+        result = getTotal(a) - getTotal(b);
+      } else if (sortColumn === 'status') {
+        result = getStatus(a) - getStatus(b);
+      }
+
+      return sortDirection === 'asc' ? result : -result;
+    });
+  }, [filteredRows, sortColumn, sortDirection]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+  const paginatedRows = sortedRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const handleSort = (column: SortColumn) => {
+    if (sortColumn === column) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+
+    setSortColumn(column);
+    setSortDirection('asc');
+  };
+
+  const renderSortIndicator = (column: SortColumn) => (
+    <span className="inline-flex flex-col leading-none text-[8px]">
+      <span className={sortColumn === column && sortDirection === 'asc' ? 'text-slate-700' : 'text-slate-300'}>▲</span>
+      <span className={sortColumn === column && sortDirection === 'desc' ? 'text-slate-700' : 'text-slate-300'}>▼</span>
+    </span>
+  );
 
   useEffect(() => {
     setCurrentPage(1);
@@ -195,11 +241,37 @@ export default function CustomerInvoicesTable({
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-gray-200 bg-slate-50 text-slate-500 font-bold">
-                    <th className="p-4 table-date-column">{translations.dashboard.dueDate}</th>
-                    <th className="p-4 text-right">{translations.dashboard.totalOwed}</th>
+                    <th className="p-4 table-date-column">
+                      <button type="button" onClick={() => handleSort('date')} className="inline-flex items-center gap-1 cursor-pointer">
+                        <span>{translations.dashboard.dueDate}</span>
+                        {renderSortIndicator('date')}
+                      </button>
+                    </th>
+                    <th className="p-4">
+                      <button type="button" onClick={() => handleSort('type')} className="inline-flex items-center gap-1 cursor-pointer">
+                        <span>{isEs ? 'Tipo' : 'Type'}</span>
+                        {renderSortIndicator('type')}
+                      </button>
+                    </th>
+                    <th className="p-4">
+                      <button type="button" onClick={() => handleSort('notes')} className="inline-flex items-center gap-1 cursor-pointer">
+                        <span>{isEs ? 'Notas' : 'Notes'}</span>
+                        {renderSortIndicator('notes')}
+                      </button>
+                    </th>
+                    <th className="p-4 text-right">
+                      <button type="button" onClick={() => handleSort('total')} className="inline-flex items-center gap-1 justify-end cursor-pointer">
+                        <span>{translations.dashboard.totalOwed}</span>
+                        {renderSortIndicator('total')}
+                      </button>
+                    </th>
                     <th className="p-4 text-right">{isEs ? 'Pago' : 'Payment'}</th>
-                    <th className="p-4 text-right">{translations.dashboard.paymentStatus}</th>
-                    <th className="p-4">{isEs ? 'Fotos' : 'Photos'}</th>
+                    <th className="p-4 text-right">
+                      <button type="button" onClick={() => handleSort('status')} className="inline-flex items-center gap-1 justify-end cursor-pointer">
+                        <span>{translations.dashboard.status}</span>
+                        {renderSortIndicator('status')}
+                      </button>
+                    </th>
                     <th className="p-4 text-right">{isEs ? 'Acciones' : 'Actions'}</th>
                   </tr>
                 </thead>
@@ -207,26 +279,29 @@ export default function CustomerInvoicesTable({
                   {paginatedRows.map((inv) => (
                     <tr key={inv.id} className="hover:bg-slate-50 transition">
                       <td className="p-4 text-slate-700 whitespace-nowrap table-date-column">
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-1.5">
-                            <span>{new Date(`${inv.due_date}T00:00:00`).toLocaleDateString(isEs ? 'es-ES' : 'en-US')}</span>
-                            {inv.invoice_type === 'deposit' && (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-amber-50 text-amber-700 border border-amber-200">
-                                {isEs ? 'Anticipo' : 'Deposit'}
-                              </span>
-                            )}
-                            {inv.invoice_type === 'final' && (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {isEs ? 'Saldo' : 'Final'}
-                              </span>
-                            )}
-                          </div>
-                          {inv.notes && (
-                            <span className="text-[10px] text-slate-400 font-normal truncate max-w-[180px]">
-                              {inv.notes}
-                            </span>
-                          )}
-                        </div>
+                        {new Date(`${inv.due_date}T00:00:00`).toLocaleDateString(isEs ? 'es-ES' : 'en-US')}
+                      </td>
+                      <td className="p-4 text-slate-700 font-normal whitespace-nowrap">
+                        {inv.invoice_type === 'deposit'
+                          ? isEs
+                            ? 'Anticipo'
+                            : 'Deposit'
+                          : inv.invoice_type === 'final'
+                            ? isEs
+                              ? 'Saldo'
+                              : 'Final'
+                            : isEs
+                              ? 'Estándar'
+                              : 'Standard'}
+                      </td>
+                      <td className="p-4 text-slate-600 font-normal">
+                        {inv.notes ? (
+                          <span className="block truncate max-w-xs" title={inv.notes}>
+                            {inv.notes}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
                       </td>
                       <td className="p-4 text-right font-bold text-slate-800">{formatCurrency(Number(inv.total_amount || 0), normalizeCurrencyCode(inv.currency_code))}</td>
                       <td className="p-4 text-right">
@@ -245,7 +320,7 @@ export default function CustomerInvoicesTable({
                       </td>
                       <td className="p-4 text-right">
                         {(inv.status || '').toLowerCase() === 'paid' ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border bg-emerald-100 text-emerald-700 border-emerald-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-bold uppercase tracking-wide border bg-emerald-100 text-emerald-700 border-emerald-200">
                             {translations.dashboard.paid}
                           </span>
                         ) : (
@@ -254,41 +329,10 @@ export default function CustomerInvoicesTable({
                             onClick={() => handleMarkPaid(inv.id)}
                             disabled={pending}
                             title={translations.dashboard.markAsPaid}
-                            className="px-2 py-0.5 bg-red-50 hover:bg-emerald-50 text-red-700 hover:text-emerald-700 border border-red-200/80 hover:border-emerald-200/80 rounded text-[10px] uppercase font-bold tracking-wide transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="px-2 py-0.5 bg-red-50 hover:bg-emerald-50 text-red-700 hover:text-emerald-700 border border-red-200/80 hover:border-emerald-200/80 rounded-[5px] text-[10px] uppercase font-bold tracking-wide transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {translations.dashboard.unpaid}
                           </button>
-                        )}
-                      </td>
-                      <td className="p-4">
-                        {inv.photos && inv.photos.length > 0 ? (
-                          <div
-                            className="flex flex-wrap gap-1.5"
-                            aria-label={isEs ? `${inv.photos.length} fotos de la factura` : `${inv.photos.length} invoice photos`}
-                          >
-                            {inv.photos.map((url, index) => (
-                              <a
-                                key={`${inv.id}-${index}`}
-                                href={url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={isEs ? `Ver foto ${index + 1} en tamaño completo` : `View photo ${index + 1} full size`}
-                                aria-label={isEs ? `Ver foto ${index + 1} de la factura` : `View invoice photo ${index + 1}`}
-                                className="block h-10 w-10 overflow-hidden rounded-md border border-slate-200 bg-slate-100"
-                              >
-                                <Image
-                                  src={url}
-                                  alt={isEs ? `Foto de la factura ${index + 1}` : `Invoice photo ${index + 1}`}
-                                  width={40}
-                                  height={40}
-                                  unoptimized
-                                  className="h-full w-full object-cover"
-                                />
-                              </a>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-slate-300">—</span>
                         )}
                       </td>
                       <td className="p-4 text-right">

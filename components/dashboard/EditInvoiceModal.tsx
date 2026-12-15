@@ -252,12 +252,12 @@ export default function EditInvoiceModal({
                   {isEs ? 'Editar Factura' : 'Edit Invoice'} {invoiceNumberLabel}
                 </h3>
                 {isPaid && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[5px] bg-emerald-100 text-emerald-700 border border-emerald-200">
                     {isEs ? 'Pagada' : 'Paid'}
                   </span>
                 )}
                 {isOverdue && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-[5px] bg-red-100 text-red-700 border border-red-200">
                     {isEs ? 'Vencida' : 'Overdue'}
                   </span>
                 )}

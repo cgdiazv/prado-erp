@@ -230,17 +230,17 @@ export default function BlurredDashboardPreview({
                         <td className="p-3 text-slate-600 font-medium">{job.tech}</td>
                         <td className="p-3">
                           {job.status === 'Completed' && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-[5px] border border-emerald-200">
                               <CheckCircle2 className="w-3 h-3" /> Completed
                             </span>
                           )}
                           {job.status === 'In Progress' && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-[5px] border border-amber-200">
                               <Clock className="w-3 h-3" /> In Progress
                             </span>
                           )}
                           {job.status === 'Scheduled' && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-[5px] border border-blue-200">
                               <Calendar className="w-3 h-3" /> Scheduled
                             </span>
                           )}

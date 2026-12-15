@@ -23,6 +23,8 @@ interface CustomerJobLogTableProps {
 }
 
 type StatusFilter = 'all' | 'scheduled' | 'completed';
+type SortColumn = 'date' | 'completedDate' | 'jobSite' | 'type' | 'photos' | 'cost' | 'status';
+type SortDirection = 'asc' | 'desc';
 
 export default function CustomerJobLogTable({ jobs, locale = 'en' }: CustomerJobLogTableProps) {
   const translations = getTranslations(locale);
@@ -30,6 +32,8 @@ export default function CustomerJobLogTable({ jobs, locale = 'en' }: CustomerJob
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [pageSize, setPageSize] = useState(25);
   const [currentPage, setCurrentPage] = useState(1);
+  const [sortColumn, setSortColumn] = useState<SortColumn>('date');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [lightboxPhotos, setLightboxPhotos] = useState<string[] | null>(null);
 
   const filteredJobs = useMemo(() => {
@@ -37,8 +41,57 @@ export default function CustomerJobLogTable({ jobs, locale = 'en' }: CustomerJob
     return jobs.filter((job) => (job.status || '').toLowerCase() === statusFilter);
   }, [jobs, statusFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / pageSize));
-  const paginatedJobs = filteredJobs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const sortedJobs = useMemo(() => {
+    const getScheduledTime = (job: JobRow) => new Date(`${job.scheduled_date}T00:00:00`).getTime() || 0;
+    const getCompletedTime = (job: JobRow) => (job.completed_at ? new Date(job.completed_at).getTime() || 0 : 0);
+    const getJobSite = (job: JobRow) => (job.properties?.street_address || '').trim().toLowerCase();
+    const getType = (job: JobRow) => (job.job_type || '').trim().toLowerCase();
+    const getPhotosCount = (job: JobRow) => (Array.isArray(job.completion_photos) ? job.completion_photos.length : 0);
+    const getCost = (job: JobRow) => Number(job.cost_amount || 0);
+    const getStatus = (job: JobRow) => (job.status || '').trim().toLowerCase();
+
+    return [...filteredJobs].sort((a, b) => {
+      let result = 0;
+
+      if (sortColumn === 'date') {
+        result = getScheduledTime(a) - getScheduledTime(b);
+      } else if (sortColumn === 'completedDate') {
+        result = getCompletedTime(a) - getCompletedTime(b);
+      } else if (sortColumn === 'jobSite') {
+        result = getJobSite(a).localeCompare(getJobSite(b));
+      } else if (sortColumn === 'type') {
+        result = getType(a).localeCompare(getType(b));
+      } else if (sortColumn === 'photos') {
+        result = getPhotosCount(a) - getPhotosCount(b);
+      } else if (sortColumn === 'cost') {
+        result = getCost(a) - getCost(b);
+      } else if (sortColumn === 'status') {
+        result = getStatus(a).localeCompare(getStatus(b));
+      }
+
+      return sortDirection === 'asc' ? result : -result;
+    });
+  }, [filteredJobs, sortColumn, sortDirection]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedJobs.length / pageSize));
+  const paginatedJobs = sortedJobs.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+  const handleSort = (column: SortColumn) => {
+    if (sortColumn === column) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+
+    setSortColumn(column);
+    setSortDirection('asc');
+  };
+
+  const renderSortIndicator = (column: SortColumn) => (
+    <span className="inline-flex flex-col leading-none text-[8px]">
+      <span className={sortColumn === column && sortDirection === 'asc' ? 'text-slate-700' : 'text-slate-300'}>▲</span>
+      <span className={sortColumn === column && sortDirection === 'desc' ? 'text-slate-700' : 'text-slate-300'}>▼</span>
+    </span>
+  );
 
   useEffect(() => {
     setCurrentPage(1);
@@ -146,13 +199,48 @@ export default function CustomerJobLogTable({ jobs, locale = 'en' }: CustomerJob
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-gray-200 bg-slate-50 text-slate-500 font-bold">
-                  <th className="p-4 table-date-column">{translations.dashboard.date}</th>
-                  <th className="p-4">{isEs ? 'Fecha de finalización' : 'Completed Date'}</th>
-                  <th className="p-4">{translations.dashboard.location}</th>
-                  <th className="p-4">{translations.dashboard.type}</th>
-                  <th className="p-4">{isEs ? 'Fotos' : 'Photos'}</th>
-                  <th className="p-4 text-right">{translations.dashboard.cost}</th>
-                  <th className="p-4 text-right">{translations.dashboard.status}</th>
+                  <th className="p-4 table-date-column">
+                    <button type="button" onClick={() => handleSort('date')} className="inline-flex items-center gap-1 cursor-pointer">
+                      <span>{translations.dashboard.date}</span>
+                      {renderSortIndicator('date')}
+                    </button>
+                  </th>
+                  <th className="p-4">
+                    <button type="button" onClick={() => handleSort('completedDate')} className="inline-flex items-center gap-1 whitespace-nowrap cursor-pointer">
+                      <span>{isEs ? 'Fecha de finalización' : 'Completed Date'}</span>
+                      {renderSortIndicator('completedDate')}
+                    </button>
+                  </th>
+                  <th className="p-4">
+                    <button type="button" onClick={() => handleSort('jobSite')} className="inline-flex items-center gap-1 cursor-pointer">
+                      <span>{isEs ? 'Sitio del Job' : 'Job Site'}</span>
+                      {renderSortIndicator('jobSite')}
+                    </button>
+                  </th>
+                  <th className="p-4">
+                    <button type="button" onClick={() => handleSort('type')} className="inline-flex items-center gap-1 cursor-pointer">
+                      <span>{translations.dashboard.type}</span>
+                      {renderSortIndicator('type')}
+                    </button>
+                  </th>
+                  <th className="p-4">
+                    <button type="button" onClick={() => handleSort('photos')} className="inline-flex items-center gap-1 cursor-pointer">
+                      <span>{isEs ? 'Fotos' : 'Photos'}</span>
+                      {renderSortIndicator('photos')}
+                    </button>
+                  </th>
+                  <th className="p-4 text-right">
+                    <button type="button" onClick={() => handleSort('cost')} className="inline-flex items-center gap-1 justify-end cursor-pointer">
+                      <span>{translations.dashboard.cost}</span>
+                      {renderSortIndicator('cost')}
+                    </button>
+                  </th>
+                  <th className="p-4 text-right">
+                    <button type="button" onClick={() => handleSort('status')} className="inline-flex items-center gap-1 justify-end cursor-pointer">
+                      <span>{translations.dashboard.status}</span>
+                      {renderSortIndicator('status')}
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -176,10 +264,10 @@ export default function CustomerJobLogTable({ jobs, locale = 'en' }: CustomerJob
                           : '—'}
                       </td>
                       <td className="p-4">
-                        <span className="font-bold text-slate-900">{job.properties?.street_address || '—'}</span>
+                        <span className="font-normal text-slate-900">{job.properties?.street_address || '—'}</span>
                       </td>
                       <td className="p-4">
-                        <span className="font-semibold text-slate-800">{job.job_type}</span>
+                        <span className="font-normal text-slate-800">{job.job_type}</span>
                       </td>
                       <td className="p-4">
                         {job.completion_photos && job.completion_photos.length > 0 ? (
@@ -196,7 +284,7 @@ export default function CustomerJobLogTable({ jobs, locale = 'en' }: CustomerJob
                       </td>
                       <td className="p-4 text-right font-bold text-slate-800">${Number(job.cost_amount || 0).toFixed(2)}</td>
                       <td className="p-4 text-right">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border ${
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[10px] font-bold uppercase tracking-wide border ${
                           normalizedStatus === 'completed'
                             ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
                             : 'bg-amber-100 text-amber-700 border-amber-200'

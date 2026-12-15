@@ -367,7 +367,7 @@ export default function DriverShiftPortal({
               {isEs ? 'Vehículo Asignado' : 'Assigned Vehicle'}
             </label>
             {userEmail && typeof window !== 'undefined' && localStorage.getItem(`prado_driver_vehicle_${userEmail}`) === selectedTruckId && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-[5px] border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 {isEs ? 'Asignado hoy' : 'Assigned today'}
               </span>
@@ -417,7 +417,7 @@ export default function DriverShiftPortal({
               {isEs ? 'Transmisión GPS' : 'Live GPS Broadcast'}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full ${
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-[5px] ${
                 isGpsStreaming
                   ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                   : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -589,12 +589,12 @@ export default function DriverShiftPortal({
                             {job.job_type}
                           </span>
                           {isInProgress && (
-                            <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 uppercase tracking-wider">
+                            <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-[5px] border border-amber-200 uppercase tracking-wider">
                               {isEs ? 'En Progreso' : 'In Progress'}
                             </span>
                           )}
                           {isCompleted && (
-                            <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300 uppercase tracking-wider">
+                            <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-[5px] border border-emerald-300 uppercase tracking-wider">
                               {isEs ? 'Completado' : 'Completed'}
                             </span>
                           )}

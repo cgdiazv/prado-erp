@@ -300,12 +300,12 @@ export default function ReferralProgramCard({
                       </td>
                       <td className="py-3.5 px-4">
                         {ref.status === 'rewarded' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[5px] text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                             <Check className="w-3 h-3" />
                             {isEs ? 'Suscrito · 50% Activo' : 'Subscribed · 50% Active'}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[5px] text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
                             {isEs ? 'Registrado · Pendiente Suscripción' : 'Signed up · Pending Subscription'}
                           </span>
                         )}

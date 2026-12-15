@@ -128,7 +128,7 @@ export default function SubscriptionCancellationCard({ currentSubscriptionStatus
             <p className="text-sm font-semibold text-slate-800">{translations.dashboard.currentSubscription}</p>
             <p className="text-xs text-slate-500">{subscriptionLabel}</p>
           </div>
-          <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${canCancel ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
+          <span className={`inline-flex w-fit rounded-[5px] px-2.5 py-1 text-xs font-semibold ${canCancel ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`}>
             {canCancel ? translations.dashboard.activeStatus : translations.dashboard.trialNoActivePlan}
           </span>
         </div>

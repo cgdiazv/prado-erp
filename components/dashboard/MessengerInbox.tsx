@@ -111,7 +111,7 @@ export default function MessengerInbox({
         </div>
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${
+            className={`inline-flex items-center rounded-[5px] border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide ${
               isSupportOnline
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                 : 'border-amber-200 bg-amber-50 text-amber-700'
@@ -121,11 +121,11 @@ export default function MessengerInbox({
               ? (isEs ? 'En línea' : 'Online')
               : (isEs ? 'Fuera de horario' : 'Off hours')}
           </span>
-          <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+          <span className="inline-flex items-center rounded-[5px] border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
             {statusLabel}
           </span>
           {ticketPriority ? (
-            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+            <span className="inline-flex items-center rounded-[5px] border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
               {ticketPriority}
             </span>
           ) : null}

@@ -375,7 +375,7 @@ export default function InvoicesLedgerTable({
                     <td className="px-4 py-3 text-xs text-right font-bold text-slate-800 whitespace-nowrap">{formatCurrency(Number(inv.total_amount || 0), rowCurrency)}</td>
                     <td className="px-4 py-3 text-right">
                       {inv.status === 'paid' ? (
-                        <span className="text-[10px] uppercase tracking-wider font-bold bg-gray-100 text-gray-500 px-2 py-1 rounded-md border border-gray-200 shadow-xs select-none">
+                        <span className="text-[10px] uppercase tracking-wider font-bold bg-gray-100 text-gray-500 px-2 py-1 rounded-[5px] border border-gray-200 shadow-xs select-none">
                           {translations.dashboard.paid}
                         </span>
                       ) : (
@@ -391,7 +391,7 @@ export default function InvoicesLedgerTable({
                           <button
                             type="submit"
                             title={translations.dashboard.markAsPaid}
-                            className="px-2 py-1 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white rounded-md transition duration-200 border border-emerald-200 text-[10px] uppercase tracking-wider font-bold shadow-xs cursor-pointer"
+                            className="px-2 py-1 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white rounded-[5px] transition duration-200 border border-emerald-200 text-[10px] uppercase tracking-wider font-bold shadow-xs cursor-pointer"
                           >
                             {translations.dashboard.unpaid}
                           </button>

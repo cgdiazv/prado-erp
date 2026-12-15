@@ -100,7 +100,7 @@ export default async function CustomerDetailPage({ params, searchParams }: Custo
                 {customer.company_name || translations.dashboard.individualResidentialAccount}
               </p>
               {customer.autopay_enabled ? (
-                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                <span className="inline-flex items-center rounded-[5px] border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
                   {isEs ? 'Auto cobro activo' : 'Auto Pay Active'}
                 </span>
               ) : null}
