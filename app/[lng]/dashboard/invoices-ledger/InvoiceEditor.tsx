@@ -14,6 +14,7 @@ import {
   ChevronsUpDown,
   UploadCloud,
   Camera,
+  Plus,
 } from 'lucide-react';
 import { createStandaloneInvoice } from '@/app/actions';
 import { formatCurrency, normalizeCurrencyCode } from '@/lib/currency';
@@ -24,6 +25,14 @@ interface PhotoItem {
   file: File;
   previewUrl: string;
   sizeLabel: string;
+}
+
+interface InvoiceServiceLine {
+  id: number;
+  serviceId: string;
+  description: string;
+  quantity: string;
+  unitPrice: string;
 }
 
 interface InvoiceEditorProps {
@@ -121,13 +130,12 @@ export default function InvoiceEditor({
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
   const customerComboboxRef = useRef<HTMLDivElement>(null);
 
-  const [selectedServiceId, setSelectedServiceId] = useState<string>('');
   const [selectedJobId, setSelectedJobId] = useState<string>('');
-  const [serviceName, setServiceName] = useState('');
+  const [lineItems, setLineItems] = useState<InvoiceServiceLine[]>([
+    { id: 1, serviceId: '', description: '', quantity: '1', unitPrice: '' },
+  ]);
   const [dueDate, setDueDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
-  const [baseAmount, setBaseAmount] = useState<string>('');
   const [taxRatePercent, setTaxRatePercent] = useState<number>(orgTaxRatePercent ?? 8.25);
-  const [taxAmount, setTaxAmount] = useState<string>('0.00');
   const [invoiceType, setInvoiceType] = useState<'standard' | 'deposit' | 'final'>('standard');
   const [notes, setNotes] = useState('');
   const [sendEmail, setSendEmail] = useState(true);
@@ -177,65 +185,98 @@ export default function InvoiceEditor({
   }, [customers, customerSearchTerm]);
 
   const currencyCode = normalizeCurrencyCode(orgCurrencyCode);
-  const parsedBase = parseFloat(baseAmount) || 0;
-  const parsedTax = parseFloat(taxAmount) || 0;
-  const calculatedTotal = parseFloat((parsedBase + parsedTax).toFixed(2));
 
-  const handleBaseAmountChange = (val: string) => {
-    setBaseAmount(val);
-    const num = parseFloat(val);
-    if (!isNaN(num) && num >= 0) {
-      if (taxRatePercent > 0) {
-        const autoTax = parseFloat((num * (taxRatePercent / 100)).toFixed(2));
-        setTaxAmount(autoTax.toFixed(2));
-      } else {
-        setTaxAmount('0.00');
-      }
-    } else {
-      setTaxAmount('0.00');
-    }
-  };
+  const normalizedLineItems = useMemo(() => {
+    return lineItems.map((line) => {
+      const qty = Math.max(1, parseFloat(line.quantity) || 1);
+      const unitPrice = Math.max(0, parseFloat(line.unitPrice) || 0);
+      const lineTotal = parseFloat((qty * unitPrice).toFixed(2));
+      return {
+        ...line,
+        qty,
+        unitPriceNum: unitPrice,
+        lineTotal,
+      };
+    });
+  }, [lineItems]);
+
+  const parsedBase = useMemo(() => {
+    return parseFloat(
+      normalizedLineItems.reduce((sum, item) => sum + item.lineTotal, 0).toFixed(2)
+    );
+  }, [normalizedLineItems]);
+
+  const parsedTax = useMemo(() => {
+    if (parsedBase <= 0 || taxRatePercent <= 0) return 0;
+    return parseFloat((parsedBase * (taxRatePercent / 100)).toFixed(2));
+  }, [parsedBase, taxRatePercent]);
+
+  const calculatedTotal = parseFloat((parsedBase + parsedTax).toFixed(2));
 
   const handleTaxRateChange = (rateVal: number) => {
     const validRate = isNaN(rateVal) ? 0 : Math.max(0, Math.min(100, rateVal));
     setTaxRatePercent(validRate);
-    const num = parseFloat(baseAmount);
-    if (!isNaN(num) && num >= 0) {
-      const autoTax = parseFloat((num * (validRate / 100)).toFixed(2));
-      setTaxAmount(autoTax.toFixed(2));
-    }
   };
 
-  const handleServiceSelect = (serviceId: string) => {
-    setSelectedServiceId(serviceId);
-    if (!serviceId) return;
-    const found = services.find((s) => s.id === serviceId);
-    if (!found) return;
+  const handleAddLineItem = () => {
+    setLineItems((prev) => [
+      ...prev,
+      {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        serviceId: '',
+        description: '',
+        quantity: '1',
+        unitPrice: '',
+      },
+    ]);
+  };
 
-    const price = Number(found.base_price || 0);
-    setServiceName(found.name);
-    if (!notes.trim()) {
-      setNotes(found.name);
-    }
-    if (price > 0) {
-      const formattedBase = price.toFixed(2);
-      setBaseAmount(formattedBase);
-      const computedTax = parseFloat((price * (taxRatePercent / 100)).toFixed(2));
-      setTaxAmount(computedTax.toFixed(2));
-    }
+  const handleRemoveLineItem = (lineId: number) => {
+    setLineItems((prev) => (prev.length > 1 ? prev.filter((item) => item.id !== lineId) : prev));
+  };
+
+  const handleLineServiceSelect = (lineId: number, serviceId: string) => {
+    const found = services.find((s) => s.id === serviceId);
+    setLineItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== lineId) return item;
+        if (!found) {
+          return { ...item, serviceId: '' };
+        }
+        const price = Number(found.base_price || 0);
+        return {
+          ...item,
+          serviceId: found.id,
+          description: found.name,
+          unitPrice: price > 0 ? price.toFixed(2) : item.unitPrice,
+        };
+      })
+    );
+  };
+
+  const handleLineFieldChange = (
+    lineId: number,
+    field: 'description' | 'quantity' | 'unitPrice',
+    value: string
+  ) => {
+    setLineItems((prev) =>
+      prev.map((item) => (item.id === lineId ? { ...item, [field]: value } : item))
+    );
   };
 
   const handleQuickDepositPreset = (percentage: number) => {
-    const currentBase = Number(baseAmount || 0);
-    if (currentBase > 0) {
-      const newBase = parseFloat((currentBase * (percentage / 100)).toFixed(2));
-      setBaseAmount(newBase.toFixed(2));
-      const newTax = parseFloat((newBase * (taxRatePercent / 100)).toFixed(2));
-      setTaxAmount(newTax.toFixed(2));
-      setInvoiceType('deposit');
-      if (!notes.trim()) {
-        setNotes(isEs ? `Anticipo ${percentage}%` : `${percentage}% Deposit`);
-      }
+    if (parsedBase <= 0) return;
+    setLineItems((prev) =>
+      prev.map((item) => {
+        const currentPrice = parseFloat(item.unitPrice) || 0;
+        if (currentPrice <= 0) return item;
+        const scaledPrice = parseFloat((currentPrice * (percentage / 100)).toFixed(2));
+        return { ...item, unitPrice: scaledPrice.toFixed(2) };
+      })
+    );
+    setInvoiceType('deposit');
+    if (!notes.trim()) {
+      setNotes(isEs ? `Anticipo ${percentage}%` : `${percentage}% Deposit`);
     }
   };
 
@@ -307,9 +348,15 @@ export default function InvoiceEditor({
       return;
     }
 
-    if (!serviceName.trim()) {
+    const validLines = normalizedLineItems.filter(
+      (item) => item.description.trim().length > 0 && item.unitPriceNum > 0
+    );
+
+    if (validLines.length === 0) {
       setErrorMessage(
-        isEs ? 'Por favor ingresa una descripción del servicio.' : 'Please enter a service description.'
+        isEs
+          ? 'Agrega al menos un servicio con descripción y precio válido.'
+          : 'Please add at least one service with a description and valid price.'
       );
       return;
     }
@@ -327,12 +374,20 @@ export default function InvoiceEditor({
     setIsSubmitting(true);
 
     try {
+      const serializedLineItems = validLines.map((item) => ({
+        name: item.description.trim(),
+        quantity: item.qty,
+        price: item.unitPriceNum,
+      }));
+      const combinedServiceName = serializedLineItems.map((item) => item.name).join(', ');
+
       const formData = new FormData();
       formData.append('customerId', selectedCustomerId);
       if (selectedJobId) {
         formData.append('jobId', selectedJobId);
       }
-      formData.append('serviceName', serviceName.trim());
+      formData.append('serviceName', combinedServiceName);
+      formData.append('lineItems', JSON.stringify(serializedLineItems));
       formData.append('baseAmount', parsedBase.toString());
       formData.append('taxRatePercent', taxRatePercent.toString());
       formData.append('taxAmount', parsedTax.toString());
@@ -444,11 +499,11 @@ export default function InvoiceEditor({
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* LEFT COLUMN: The Builder (7 of 12 columns) */}
           <div className="lg:col-span-7 space-y-6">
-            {/* 1. Customer & Service Details Card */}
+            {/* 1. Customer & Invoice Details Card */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <h2 className="text-sm font-bold text-slate-900">
-                  {isEs ? '1. Cliente y Detalles del Servicio' : '1. Customer & Service Details'}
+                  {isEs ? '1. Cliente y Detalles de Factura' : '1. Customer & Invoice Details'}
                 </h2>
                 {selectedCustomer && (
                   <span className="text-[11px] font-medium text-slate-500">
@@ -565,58 +620,54 @@ export default function InvoiceEditor({
                   )}
                 </div>
 
-                {/* Optional Catalog Service */}
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    {isEs ? 'Servicio del Catálogo (Opcional)' : 'Catalog Service (Optional)'}
-                  </label>
-                  <select
-                    value={selectedServiceId}
-                    onChange={(e) => handleServiceSelect(e.target.value)}
-                    className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition outline-none"
-                  >
-                    <option value="">
-                      {isEs
-                        ? 'Concepto personalizado / Seleccionar servicio...'
-                        : 'Custom concept / Select a saved service...'}
-                    </option>
-                    {services.map((service) => (
-                      <option key={service.id} value={service.id}>
-                        {service.name}
-                        {service.base_price != null
-                          ? ` — ${formatCurrency(Number(service.base_price), currencyCode)}`
-                          : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Optional Linked Job (for organizing uploaded photos into that Job's folder) */}
-              {selectedCustomerId && jobs.some((job) => !job.customer_id || job.customer_id === selectedCustomerId) && (
+                {/* Optional Linked Job (for organizing uploaded photos into that Job's folder) */}
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     {isEs ? 'Vincular a un Job (Opcional)' : 'Link to Job (Optional)'}
                   </label>
                   <select
                     value={selectedJobId}
+                    disabled={
+                      !selectedCustomerId ||
+                      !jobs.some((job) => !job.customer_id || job.customer_id === selectedCustomerId)
+                    }
                     onChange={(e) => {
                       const nextJobId = e.target.value;
                       setSelectedJobId(nextJobId);
                       const matched = jobs.find((j) => j.id === nextJobId);
                       if (matched) {
-                        if (!serviceName.trim() && matched.job_type) {
-                          setServiceName(matched.job_type);
-                        }
-                        if (!baseAmount && matched.cost_amount != null && Number(matched.cost_amount) > 0) {
-                          setBaseAmount(Number(matched.cost_amount).toFixed(2));
-                        }
+                        setLineItems((prev) => {
+                          if (prev.length === 0) return prev;
+                          const first = prev[0];
+                          if (first.description.trim() || first.unitPrice.trim()) return prev;
+                          return [
+                            {
+                              ...first,
+                              description: matched.job_type || first.description,
+                              unitPrice:
+                                matched.cost_amount != null && Number(matched.cost_amount) > 0
+                                  ? Number(matched.cost_amount).toFixed(2)
+                                  : first.unitPrice,
+                            },
+                            ...prev.slice(1),
+                          ];
+                        });
                       }
                     }}
-                    className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition outline-none"
+                    className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2.5 text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition outline-none disabled:bg-slate-50 disabled:text-slate-400"
                   >
                     <option value="">
-                      {isEs ? 'Sin job vinculado (opcional)' : 'No linked job (optional)'}
+                      {!selectedCustomerId
+                        ? isEs
+                          ? 'Primero selecciona un cliente'
+                          : 'Select a customer first'
+                        : jobs.some((job) => !job.customer_id || job.customer_id === selectedCustomerId)
+                        ? isEs
+                          ? 'Sin job vinculado (opcional)'
+                          : 'No linked job (optional)'
+                        : isEs
+                        ? 'Sin jobs registrados para este cliente'
+                        : 'No jobs found for this customer'}
                     </option>
                     {jobs
                       .filter((job) => !job.customer_id || job.customer_id === selectedCustomerId)
@@ -628,26 +679,6 @@ export default function InvoiceEditor({
                       ))}
                   </select>
                 </div>
-              )}
-
-              {/* Service Description */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  {isEs ? 'Descripción del Servicio' : 'Service Description'}{' '}
-                  <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={serviceName}
-                  onChange={(e) => setServiceName(e.target.value)}
-                  placeholder={
-                    isEs
-                      ? 'Ej: Mantenimiento HVAC, Limpieza de Jardín, etc.'
-                      : 'e.g. HVAC Repair, Yard Clean-up, etc.'
-                  }
-                  className="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition outline-none"
-                />
               </div>
 
               {/* Due Date & Invoice Type */}
@@ -705,39 +736,145 @@ export default function InvoiceEditor({
               </div>
             </div>
 
-            {/* 2. Pricing & Tax Card */}
+            {/* 2. Services & Pricing Card (inline per-service pricing + tax) */}
             <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs space-y-4">
-              <div className="border-b border-gray-100 pb-3">
-                <h2 className="text-sm font-bold text-slate-900">
-                  {isEs ? '2. Montos e Impuestos' : '2. Pricing & Tax'}
-                </h2>
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {isEs ? '2. Servicios y Precios' : '2. Services & Pricing'}
+                  </h2>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {isEs
+                      ? 'Agrega uno o varios servicios y edita el precio directamente al lado de cada concepto.'
+                      : 'Add one or more services and edit quantity and price right next to each item.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddLineItem}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 text-xs font-semibold transition cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isEs ? 'Agregar Servicio' : 'Add Service'}</span>
+                </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    {isEs ? 'Subtotal (Monto Base)' : 'Subtotal (Base Amount)'}{' '}
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                      $
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      required
-                      value={baseAmount}
-                      onChange={(e) => handleBaseAmountChange(e.target.value)}
-                      placeholder="0.00"
-                      className="w-full text-xs pl-7 pr-3.5 py-2.5 border border-gray-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-900 font-bold"
-                    />
-                  </div>
-                </div>
+              <div className="space-y-3">
+                {normalizedLineItems.map((line, idx) => (
+                  <div
+                    key={line.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        {isEs ? `Servicio #${idx + 1}` : `Service #${idx + 1}`}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {services.length > 0 && (
+                          <select
+                            value={line.serviceId}
+                            onChange={(e) => handleLineServiceSelect(line.id, e.target.value)}
+                            aria-label={isEs ? 'Seleccionar del catálogo' : 'Select from catalog'}
+                            className="bg-white border border-gray-200 rounded-lg px-2.5 py-1 text-[11px] text-slate-700 outline-none focus:border-emerald-500 max-w-[220px]"
+                          >
+                            <option value="">
+                              {isEs ? 'Elegir del catálogo...' : 'Pick from catalog...'}
+                            </option>
+                            {services.map((service) => (
+                              <option key={service.id} value={service.id}>
+                                {service.name}
+                                {service.base_price != null
+                                  ? ` — ${formatCurrency(Number(service.base_price), currencyCode)}`
+                                  : ''}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {lineItems.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLineItem(line.id)}
+                            title={isEs ? 'Quitar servicio' : 'Remove service'}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                      <div className="sm:col-span-6">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          {isEs ? 'Descripción del Servicio' : 'Service Description'}{' '}
+                          <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={line.description}
+                          onChange={(e) => handleLineFieldChange(line.id, 'description', e.target.value)}
+                          placeholder={
+                            isEs
+                              ? 'Ej: Mantenimiento HVAC, Limpieza de Jardín...'
+                              : 'e.g. HVAC Repair, Yard Clean-up...'
+                          }
+                          className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition outline-none"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:col-span-6 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {isEs ? 'Cant.' : 'Qty'}
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={line.quantity}
+                            onChange={(e) => handleLineFieldChange(line.id, 'quantity', e.target.value)}
+                            className="w-full bg-white border border-gray-300 rounded-xl px-3 py-2 text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 transition outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            {isEs ? 'Precio ($)' : 'Price ($)'} <span className="text-red-500">*</span>
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                              $
+                            </span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0.01"
+                              required
+                              value={line.unitPrice}
+                              onChange={(e) => handleLineFieldChange(line.id, 'unitPrice', e.target.value)}
+                              placeholder="0.00"
+                              className="w-full text-xs pl-6 pr-2.5 py-2 border border-gray-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-900 font-bold"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {line.qty > 1 && line.unitPriceNum > 0 && (
+                      <div className="text-right text-[11px] font-semibold text-slate-500">
+                        {isEs ? 'Total línea:' : 'Line total:'}{' '}
+                        <span className="text-slate-800">{formatCurrency(line.lineTotal, currencyCode)}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Tax & Deposit Controls */}
+              <div className="pt-3 border-t border-gray-100 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex items-center gap-2 mb-1.5">
                     <label className="block text-xs font-semibold text-slate-700">
                       {isEs ? 'Impuesto / Tax (%)' : 'Sales Tax (%)'}
                     </label>
@@ -759,30 +896,30 @@ export default function InvoiceEditor({
                       max="100"
                       value={taxRatePercent}
                       onChange={(e) => handleTaxRateChange(parseFloat(e.target.value) || 0)}
-                      className="w-24 text-xs px-3 py-2.5 border border-gray-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-900"
+                      className="w-24 text-xs px-3 py-2 border border-gray-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 text-slate-900"
                     />
                     <span className="text-xs font-semibold text-slate-600">
                       = {formatCurrency(parsedTax, currencyCode)}
                     </span>
                   </div>
                 </div>
-              </div>
 
-              {/* Deposit Shortcuts */}
-              <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                <span className="text-[11px] text-slate-500 font-medium">
-                  {isEs ? 'Atajos de anticipo:' : 'Deposit shortcuts:'}
-                </span>
-                {[50, 30, 25].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => handleQuickDepositPreset(pct)}
-                    className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition cursor-pointer"
-                  >
-                    {pct}%
-                  </button>
-                ))}
+                {/* Deposit Shortcuts */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] text-slate-500 font-medium">
+                    {isEs ? 'Atajos de anticipo:' : 'Deposit shortcuts:'}
+                  </span>
+                  {[50, 30, 25].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => handleQuickDepositPreset(pct)}
+                      className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition cursor-pointer"
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -921,7 +1058,28 @@ export default function InvoiceEditor({
                   <span className="font-medium text-slate-900">{dueDate || '—'}</span>
                 </div>
 
-                <div className="flex items-center justify-between text-slate-600">
+                {normalizedLineItems.some((item) => item.description.trim() || item.lineTotal > 0) && (
+                  <div className="pt-2 border-t border-gray-100 space-y-1.5">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      {isEs ? 'Servicios' : 'Services'}
+                    </span>
+                    {normalizedLineItems
+                      .filter((item) => item.description.trim() || item.lineTotal > 0)
+                      .map((item) => (
+                        <div key={item.id} className="flex items-center justify-between gap-2 text-slate-700">
+                          <span className="truncate">
+                            {item.description.trim() || (isEs ? 'Servicio sin nombre' : 'Untitled service')}
+                            {item.qty > 1 ? ` × ${item.qty}` : ''}
+                          </span>
+                          <span className="font-medium text-slate-900 shrink-0">
+                            {formatCurrency(item.lineTotal, currencyCode)}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between text-slate-600 pt-2 border-t border-gray-100">
                   <span>{isEs ? 'Subtotal' : 'Subtotal'}:</span>
                   <span className="font-medium text-slate-900">
                     {formatCurrency(parsedBase, currencyCode)}

@@ -529,64 +529,100 @@ export async function GET(
 
     currentY -= tableHeaderHeight;
 
-    // Row 1: Primary Service Item
+    // Render multi-service line items if present, otherwise fallback to single primary service row
+    const rawLineItems = Array.isArray((invoice as { line_items?: unknown }).line_items)
+      ? ((invoice as { line_items?: Array<{ name?: string; price?: number; quantity?: number; subtitle?: string }> }).line_items || [])
+      : [];
+    const normalizedPdfLineItems = rawLineItems
+      .filter((item) => item && typeof item.name === 'string' && item.name.trim().length > 0)
+      .map((item) => {
+        const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+        const unitPrice = Number.isFinite(Number(item.price)) ? Number(item.price) : 0;
+        return {
+          name: item.name!.trim(),
+          subtitle:
+            typeof item.subtitle === 'string' && item.subtitle.trim()
+              ? item.subtitle.trim()
+              : isEs
+                ? 'Servicio prestado según los términos'
+                : 'Completed service as authorized',
+          qty,
+          unitPrice,
+          lineTotal: parseFloat((unitPrice * qty).toFixed(2)),
+        };
+      });
+
+    const rowsToRender =
+      normalizedPdfLineItems.length > 0
+        ? normalizedPdfLineItems
+        : [
+            {
+              name: serviceDescription,
+              subtitle: isEs ? 'Servicio prestado según los términos' : 'Completed service as authorized',
+              qty: 1,
+              unitPrice: baseAmount,
+              lineTotal: baseAmount,
+            },
+          ];
+
     const rowHeight = 36;
-    page.drawRectangle({
-      x: MARGIN,
-      y: currentY - rowHeight,
-      width: CONTENT_WIDTH,
-      height: rowHeight,
-      color: rgb(1, 1, 1),
-      borderColor: rgb(0.9, 0.92, 0.95),
-      borderWidth: 1,
-    });
+    rowsToRender.forEach((item, idx) => {
+      page.drawRectangle({
+        x: MARGIN,
+        y: currentY - rowHeight,
+        width: CONTENT_WIDTH,
+        height: rowHeight,
+        color: idx % 2 === 0 ? rgb(1, 1, 1) : rgb(0.985, 0.99, 0.995),
+        borderColor: rgb(0.9, 0.92, 0.95),
+        borderWidth: 1,
+      });
 
-    page.drawText(truncateText(serviceDescription, 50), {
-      x: colDescX,
-      y: currentY - 16,
-      size: 9.5,
-      font: boldFont,
-      color: rgb(0.12, 0.15, 0.18),
-    });
+      page.drawText(truncateText(item.name, 50), {
+        x: colDescX,
+        y: currentY - 16,
+        size: 9.5,
+        font: boldFont,
+        color: rgb(0.12, 0.15, 0.18),
+      });
 
-    const subText = isEs ? 'Servicio prestado según los términos' : 'Completed service as authorized';
-    page.drawText(subText, {
-      x: colDescX,
-      y: currentY - 28,
-      size: 7.5,
-      font: regularFont,
-      color: rgb(0.5, 0.55, 0.6),
-    });
+      page.drawText(truncateText(item.subtitle, 56), {
+        x: colDescX,
+        y: currentY - 28,
+        size: 7.5,
+        font: regularFont,
+        color: rgb(0.5, 0.55, 0.6),
+      });
 
-    page.drawText('1', {
-      x: colQtyX + 5,
-      y: currentY - 20,
-      size: 9,
-      font: regularFont,
-      color: rgb(0.2, 0.25, 0.3),
-    });
+      page.drawText(String(item.qty), {
+        x: colQtyX + 5,
+        y: currentY - 20,
+        size: 9,
+        font: regularFont,
+        color: rgb(0.2, 0.25, 0.3),
+      });
 
-    const baseStr = formatCurrency(baseAmount, currency);
-    const baseWidth = regularFont.widthOfTextAtSize(baseStr, 9);
-    page.drawText(baseStr, {
-      x: colRateX + 35 - baseWidth,
-      y: currentY - 20,
-      size: 9,
-      font: regularFont,
-      color: rgb(0.2, 0.25, 0.3),
-    });
+      const rateStr = formatCurrency(item.unitPrice, currency);
+      const rateWidth = regularFont.widthOfTextAtSize(rateStr, 9);
+      page.drawText(rateStr, {
+        x: colRateX + 35 - rateWidth,
+        y: currentY - 20,
+        size: 9,
+        font: regularFont,
+        color: rgb(0.2, 0.25, 0.3),
+      });
 
-    const totalLineStr = formatCurrency(baseAmount, currency);
-    const totalLineWidth = boldFont.widthOfTextAtSize(totalLineStr, 9);
-    page.drawText(totalLineStr, {
-      x: colTotalX - totalLineWidth,
-      y: currentY - 20,
-      size: 9,
-      font: boldFont,
-      color: rgb(0.1, 0.12, 0.15),
-    });
+      const totalLineStr = formatCurrency(item.lineTotal, currency);
+      const totalLineWidth = boldFont.widthOfTextAtSize(totalLineStr, 9);
+      page.drawText(totalLineStr, {
+        x: colTotalX - totalLineWidth,
+        y: currentY - 20,
+        size: 9,
+        font: boldFont,
+        color: rgb(0.1, 0.12, 0.15),
+      });
 
-    currentY -= rowHeight;
+      currentY -= rowHeight;
+    });
 
     // -------------------------------------------------------------
     // FINANCIAL SUMMARY & TOTALS SECTION

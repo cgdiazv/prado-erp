@@ -2595,8 +2595,46 @@ export async function createStandaloneInvoice(formData: FormData) {
   if (!customerId) return { error: 'Customer is required' };
 
   const jobId = (formData.get('jobId') as string)?.trim() || null;
-  const serviceName = (formData.get('serviceName') as string)?.trim() || 'General Service';
-  const rawBase = parseFloat((formData.get('baseAmount') as string) || '0');
+  const rawLineItemsJson = (formData.get('lineItems') as string)?.trim() || '';
+  let parsedLineItems: Array<{ name: string; price: number; quantity: number; subtitle?: string }> = [];
+  if (rawLineItemsJson) {
+    try {
+      const candidate = JSON.parse(rawLineItemsJson);
+      if (Array.isArray(candidate)) {
+        parsedLineItems = candidate
+          .map((item) => {
+            const name = typeof item?.name === 'string' ? item.name.trim() : '';
+            const price = Number(item?.price);
+            const quantity = Number(item?.quantity);
+            const subtitle = typeof item?.subtitle === 'string' && item.subtitle.trim() ? item.subtitle.trim() : undefined;
+            if (!name || !Number.isFinite(price) || price < 0) return null;
+            return {
+              name,
+              price: parseFloat(price.toFixed(2)),
+              quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+              ...(subtitle ? { subtitle } : {}),
+            };
+          })
+          .filter((item): item is { name: string; price: number; quantity: number; subtitle?: string } => item !== null);
+      }
+    } catch {
+      parsedLineItems = [];
+    }
+  }
+
+  const derivedServiceName =
+    parsedLineItems.length > 0
+      ? parsedLineItems.map((item) => item.name).join(', ')
+      : 'General Service';
+  const serviceName = (formData.get('serviceName') as string)?.trim() || derivedServiceName;
+  const lineItemsSubtotal =
+    parsedLineItems.length > 0
+      ? parseFloat(
+          parsedLineItems.reduce((sum, item) => sum + item.price * item.quantity, 0).toFixed(2)
+        )
+      : 0;
+  const rawBaseInput = parseFloat((formData.get('baseAmount') as string) || '0');
+  const rawBase = lineItemsSubtotal > 0 ? lineItemsSubtotal : rawBaseInput;
   const rawTaxRate = parseFloat((formData.get('taxRatePercent') as string) || '0');
   const dueDate = (formData.get('dueDate') as string)?.trim() || new Date().toISOString().split('T')[0];
   const invoiceType = (formData.get('invoiceType') as string)?.trim() || 'standard';
@@ -2729,6 +2767,7 @@ export async function createStandaloneInvoice(formData: FormData) {
       invoice_type: invoiceType,
       notes: notes || serviceName || null,
       photos: photoUrls,
+      ...(parsedLineItems.length > 0 ? { line_items: parsedLineItems } : {}),
     };
 
     let { data: invoiceRecord, error: invError } = await adminClient
@@ -2738,6 +2777,7 @@ export async function createStandaloneInvoice(formData: FormData) {
       .single();
 
     if (invError && (invError.message?.includes('schema cache') || invError.message?.includes('column') || (invError as any).code === '42703')) {
+      delete invoiceInsertPayload.line_items;
       delete invoiceInsertPayload.photos;
       delete invoiceInsertPayload.job_id;
       delete invoiceInsertPayload.invoice_type;
@@ -2907,6 +2947,7 @@ export async function createStandaloneInvoice(formData: FormData) {
             organizationSlogan,
             organizationLogoUrl,
             headerColor: documentEmailHeaderColor,
+            lineItems: parsedLineItems.length > 0 ? parsedLineItems : undefined,
             notes: notes || undefined,
             photos: photoUrls,
           })
