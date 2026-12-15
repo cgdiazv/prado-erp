@@ -98,7 +98,7 @@ export default function PradoLogo({
             ) : null}
           </div>
           {subtitle ? (
-            <p className={`mt-0.5 text-[10px] font-medium uppercase tracking-widest ${isDark ? 'text-emerald-400/90' : 'text-slate-500'}`}>
+            <p className={`hidden sm:block mt-0.5 text-[10px] font-medium uppercase tracking-widest ${isDark ? 'text-emerald-400/90' : 'text-slate-500'}`}>
               {subtitle}
             </p>
           ) : null}
