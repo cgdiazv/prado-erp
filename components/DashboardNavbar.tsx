@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { useDashboardNotifications } from '@/components/dashboard/DashboardNotificationContext';
 import {
   Bell,
+  BellRing,
   Briefcase,
   Check,
   CheckCheck,
@@ -59,6 +60,8 @@ export default function DashboardNavbar({
     dbNotifications,
     totalUnreadCount,
     pushStatus,
+    shouldPromptPush,
+    dismissPushPrompt,
     markAsRead,
     deleteNotification,
     enablePushNotifications,
@@ -69,6 +72,7 @@ export default function DashboardNavbar({
   const [showNotifications, setShowNotifications] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSubscribingPush, setIsSubscribingPush] = useState(false);
+  const [pushErrorMsg, setPushErrorMsg] = useState<string | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
 
   const cleanedName = userFullName.trim();
@@ -168,13 +172,14 @@ export default function DashboardNavbar({
 
   const handleTogglePush = async () => {
     setIsSubscribingPush(true);
+    setPushErrorMsg(null);
     try {
       if (pushStatus.isSubscribed) {
         await disablePushNotifications();
       } else {
         const res = await enablePushNotifications();
         if (!res.success && res.error) {
-          alert(res.error);
+          setPushErrorMsg(res.error);
         }
       }
     } finally {
@@ -342,6 +347,68 @@ export default function DashboardNavbar({
 
                   {/* Notification Items List */}
                   <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
+                    {pushErrorMsg ? (
+                      <div className="px-4 py-2 bg-rose-50 text-[11px] font-medium text-rose-700">
+                        {pushErrorMsg}
+                      </div>
+                    ) : null}
+
+                    {/* Push Notifications Opt-In Notification Item */}
+                    {shouldPromptPush ? (
+                      <div className="p-3 bg-emerald-50/45 hover:bg-emerald-50/75 transition relative flex items-start gap-3">
+                        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                          <BellRing className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="inline-flex items-center rounded px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800">
+                              {isEs ? 'Recomendado' : 'Recommended'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={dismissPushPrompt}
+                              className="p-0.5 text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                              title={isEs ? 'Descartar aviso' : 'Dismiss'}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <p className="mt-1 text-xs font-bold text-slate-900">
+                            {isEs ? 'Activa las notificaciones instantáneas' : 'Enable instant notifications'}
+                          </p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                            {pushStatus.isIos && !pushStatus.isStandalone
+                              ? isEs
+                                ? 'Agrega Prado a tu pantalla de inicio en iOS para recibir avisos en vivo de cotizaciones, trabajos y facturas.'
+                                : 'Add Prado to your iOS Home Screen to receive instant alerts for approved quotes, job updates, and paid invoices.'
+                              : isEs
+                              ? 'Entérate al instante cuando un cliente apruebe una cotización, pague una factura o cambie el estado de un trabajo.'
+                              : 'Get notified immediately when a customer approves a quote, pays an invoice, or a job status changes.'}
+                          </p>
+                          <div className="mt-2 flex items-center gap-2">
+                            {!(pushStatus.isIos && !pushStatus.isStandalone) ? (
+                              <button
+                                type="button"
+                                onClick={handleTogglePush}
+                                disabled={isSubscribingPush}
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer shadow-2xs"
+                              >
+                                {isSubscribingPush ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                                <span>{isEs ? 'Activar ahora' : 'Enable now'}</span>
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={dismissPushPrompt}
+                              className="text-[11px] font-medium text-slate-500 hover:text-slate-700 transition cursor-pointer"
+                            >
+                              {isEs ? 'Ahora no' : 'Not now'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+
                     {/* Setup Warnings */}
                     {staticWarnings.map((warning) => (
                       <div key={warning.id} className="p-3 bg-amber-50/50 hover:bg-amber-50 transition">
@@ -358,7 +425,7 @@ export default function DashboardNavbar({
                     ))}
 
                     {/* Database Notifications */}
-                    {dbNotifications.length === 0 && staticWarnings.length === 0 ? (
+                    {dbNotifications.length === 0 && staticWarnings.length === 0 && !shouldPromptPush ? (
                       <div className="px-4 py-8 text-center">
                         <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                           <Bell className="h-4 w-4" />
