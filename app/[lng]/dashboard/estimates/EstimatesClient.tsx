@@ -334,7 +334,6 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
       if (result.error) {
         alert(`${t.sendError} ${result.error}`);
       } else {
-        alert(isResend ? t.resendSuccess : t.sendSuccess);
         // Refresh data to show the new 'sent' status
         const refreshed = await getEstimatesDashboardData();
         if (!refreshed?.error) {
