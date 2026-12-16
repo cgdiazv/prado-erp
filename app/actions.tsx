@@ -3745,6 +3745,41 @@ export async function getEstimatesDashboardData() {
       return { error: trucksError.message, estimates: [], customers: [], services: [], trucks: [] };
     }
 
+    const adminClient = createAdminClient();
+    const customerResponseByEstimateId = new Map<
+      string,
+      { decision: 'approved' | 'declined'; note?: string | null; respondedAt: string }
+    >();
+    try {
+      const { data: responseRows } = await adminClient
+        .from('audit_logs')
+        .select('metadata, created_at')
+        .eq('organization_id', org.id)
+        .eq('event_type', 'quote_customer_response')
+        .order('created_at', { ascending: false })
+        .limit(200);
+
+      for (const row of responseRows || []) {
+        const meta = row?.metadata as Record<string, unknown> | null;
+        const estId = typeof meta?.estimate_id === 'string' ? meta.estimate_id : '';
+        const dec = meta?.decision === 'approved' || meta?.decision === 'declined' ? meta.decision : null;
+        if (estId && dec && !customerResponseByEstimateId.has(estId)) {
+          customerResponseByEstimateId.set(estId, {
+            decision: dec,
+            note: typeof meta?.customer_note === 'string' ? meta.customer_note : null,
+            respondedAt: typeof meta?.responded_at === 'string' ? meta.responded_at : row.created_at,
+          });
+        }
+      }
+    } catch {
+      // Ignore if audit_logs query fails
+    }
+
+    const enrichedEstimates = (estimatesData || []).map((est: any) => ({
+      ...est,
+      customer_response: customerResponseByEstimateId.get(est.id) || null,
+    }));
+
     return {
       success: true,
       organizationName: org.name || '',
@@ -3759,10 +3794,10 @@ export async function getEstimatesDashboardData() {
       defaultNightLaborCost: org.default_night_labor_cost != null ? Number(org.default_night_labor_cost) : 65,
       defaultHolidayEmergencyLaborRate: org.default_holiday_emergency_labor_rate != null ? Number(org.default_holiday_emergency_labor_rate) : 165,
       defaultHolidayEmergencyLaborCost: org.default_holiday_emergency_labor_cost != null ? Number(org.default_holiday_emergency_labor_cost) : 75,
-      customLaborRates: await loadCustomLaborRates(createAdminClient(), org.id),
-      customMaterialsCatalog: await loadCustomMaterialsCatalog(createAdminClient(), org.id),
+      customLaborRates: await loadCustomLaborRates(adminClient, org.id),
+      customMaterialsCatalog: await loadCustomMaterialsCatalog(adminClient, org.id),
       currentUserRole: normalizedRole,
-      estimates: estimatesData || [],
+      estimates: enrichedEstimates,
       customers: customersData || [],
       services: servicesData || [],
       trucks: trucksData || [],

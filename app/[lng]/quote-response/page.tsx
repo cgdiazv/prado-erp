@@ -80,11 +80,34 @@ export default async function QuoteResponsePage({
     );
   }
 
-  const { data: org } = await supabaseAdmin
-    .from('organizations')
-    .select('name, logo_url, document_email_header_color, invoice_currency_code')
-    .eq('id', estimate.organization_id)
-    .maybeSingle();
+  const [{ data: org }, { data: responseLogs }] = await Promise.all([
+    supabaseAdmin
+      .from('organizations')
+      .select('name, logo_url, document_email_header_color, invoice_currency_code')
+      .eq('id', estimate.organization_id)
+      .maybeSingle(),
+    supabaseAdmin
+      .from('audit_logs')
+      .select('metadata, created_at')
+      .eq('organization_id', estimate.organization_id)
+      .eq('event_type', 'quote_customer_response')
+      .order('created_at', { ascending: false })
+      .limit(50),
+  ]);
+
+  const priorCustomerResponse = (responseLogs || []).find(
+    (row: any) => row?.metadata?.estimate_id === estimate.id
+  );
+  const priorDecision =
+    priorCustomerResponse?.metadata?.decision === 'approved' ||
+    priorCustomerResponse?.metadata?.decision === 'declined'
+      ? (priorCustomerResponse.metadata.decision as string)
+      : null;
+
+  const effectiveInitialStatus =
+    estimate.status === 'approved' || estimate.status === 'declined'
+      ? estimate.status
+      : priorDecision || estimate.status || 'sent';
 
   const customerRaw = Array.isArray(estimate.customers) ? estimate.customers[0] : estimate.customers;
   const customerName =
@@ -101,7 +124,7 @@ export default async function QuoteResponsePage({
     <QuoteResponseClient
       estimateId={estimate.id}
       token={token}
-      initialStatus={estimate.status || 'sent'}
+      initialStatus={effectiveInitialStatus}
       initialAction={actionParam}
       organizationName={org?.name?.trim() || 'Prado Systems'}
       organizationLogoUrl={org?.logo_url || null}

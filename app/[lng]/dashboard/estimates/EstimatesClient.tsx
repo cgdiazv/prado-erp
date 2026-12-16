@@ -704,14 +704,41 @@ export default function EstimatesClient({ initialData }: EstimatesClientProps) {
                   </td>
                   <td className="p-4 text-right font-bold text-slate-800 whitespace-nowrap">${estimate.estimated_amount.toFixed(2)}</td>
                   <td className="p-4 text-center whitespace-nowrap">
-                    <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-[5px] text-[10px] font-bold ${
-                      estimate.status === 'approved' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
-                      estimate.status === 'sent' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
-                      estimate.status === 'declined' ? 'bg-red-100 text-red-700 border border-red-200' :
-                      'bg-slate-100 text-slate-600 border border-slate-200'
-                    }`}>
-                      {estimate.status === 'draft' ? t.filterDraft : estimate.status === 'sent' ? t.filterSent : estimate.status === 'approved' ? t.statusSentToJob : t.filterDeclined}
-                    </span>
+                    <div className="inline-flex flex-col items-center gap-1">
+                      <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-[5px] text-[10px] font-bold ${
+                        estimate.status === 'approved' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
+                        estimate.status === 'sent' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
+                        estimate.status === 'declined' ? 'bg-red-100 text-red-700 border border-red-200' :
+                        'bg-slate-100 text-slate-600 border border-slate-200'
+                      }`}>
+                        {estimate.status === 'draft' ? t.filterDraft : estimate.status === 'sent' ? t.filterSent : estimate.status === 'approved' ? t.statusSentToJob : t.filterDeclined}
+                      </span>
+                      {estimate.status === 'sent' && (estimate as any).customer_response ? (
+                        <span
+                          title={(estimate as any).customer_response.note || undefined}
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold ${
+                            (estimate as any).customer_response.decision === 'approved'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200/80'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              (estimate as any).customer_response.decision === 'approved'
+                                ? 'bg-emerald-500'
+                                : 'bg-rose-500'
+                            }`}
+                          />
+                          {(estimate as any).customer_response.decision === 'approved'
+                            ? isEs
+                              ? 'Cliente aprobó'
+                              : 'Customer approved'
+                            : isEs
+                            ? 'Cliente rechazó'
+                            : 'Customer declined'}
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="p-4 text-right min-w-[185px]">
                     <QuoteRowActions

@@ -61,30 +61,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, status: 'declined', alreadyResponded: true });
     }
 
-    const nextDescription =
-      customerNote && estimate.description
-        ? `${estimate.description}\n\nCustomer response note: ${customerNote}`
-        : customerNote
-        ? `Customer response note: ${customerNote}`
-        : estimate.description;
-
-    const { error: updateError } = await supabaseAdmin
-      .from('estimates')
-      .update({
-        status: decision,
-        ...(customerNote ? { description: nextDescription } : {}),
-      })
-      .eq('id', estimateId);
-
-    if (updateError) {
-      return NextResponse.json({ error: updateError.message || 'Failed to update quote status.' }, { status: 500 });
-    }
-
     const customerRaw = Array.isArray(estimate.customers) ? estimate.customers[0] : estimate.customers;
     const customerName =
       `${customerRaw?.first_name || ''} ${customerRaw?.last_name || ''}`.trim() ||
       customerRaw?.company_name ||
       'A customer';
+
+    // Record the customer's response in audit_logs WITHOUT changing estimates.status,
+    // so the Prado user retains full control to approve/convert to a Job or decline/archive.
+    if (estimate.organization_id) {
+      await supabaseAdmin.from('audit_logs').insert({
+        event_type: 'quote_customer_response',
+        organization_id: estimate.organization_id,
+        actor_email: customerRaw?.email || null,
+        metadata: {
+          estimate_id: estimateId,
+          decision,
+          customer_note: customerNote || null,
+          customer_name: customerName,
+          responded_at: new Date().toISOString(),
+        },
+      });
+    }
 
     const { data: org } = await supabaseAdmin
       .from('organizations')
@@ -99,12 +97,12 @@ export async function POST(request: Request) {
     const isApproved = decision === 'approved';
 
     const notifTitle = isApproved
-      ? `Quote Approved: ${customerName}`
-      : `Quote Declined: ${customerName}`;
+      ? `Customer Approved Quote: ${customerName}`
+      : `Customer Declined Quote: ${customerName}`;
 
     const notifBody = isApproved
-      ? `${customerName} approved ${quoteLabel} (${estimate.title} — ${formattedAmount}). Tap to schedule the Job.${customerNote ? ` Note: "${customerNote}"` : ''}`
-      : `${customerName} declined ${quoteLabel} (${estimate.title} — ${formattedAmount}).${customerNote ? ` Note: "${customerNote}"` : ''}`;
+      ? `${customerName} approved ${quoteLabel} (${estimate.title} — ${formattedAmount}). Review in Quotes to approve and schedule the Job.${customerNote ? ` Note: "${customerNote}"` : ''}`
+      : `${customerName} declined ${quoteLabel} (${estimate.title} — ${formattedAmount}). Review in Quotes to decline or archive.${customerNote ? ` Note: "${customerNote}"` : ''}`;
 
     // 1. Send in-app + Web Push notifications to the organization owner & team
     if (estimate.organization_id) {
