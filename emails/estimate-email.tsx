@@ -29,6 +29,8 @@ type EstimateEmailProps = {
   currencyCode?: string;
   lineItems?: LineItem[];
   notes?: string | null;
+  approveUrl?: string;
+  declineUrl?: string;
 };
 
 const FONT_STACK = "'Helvetica Neue', Roboto, Helvetica, Arial, sans-serif";
@@ -128,6 +130,8 @@ export default function EstimateEmail({
   currencyCode = 'USD',
   lineItems: explicitLineItems,
   notes: explicitNotes,
+  approveUrl,
+  declineUrl,
 }: EstimateEmailProps) {
   const normalizedCurrency: SupportedCurrencyCode = normalizeCurrencyCode(currencyCode);
   const totalAmount = Number(estimate?.estimated_amount || 0);
@@ -395,9 +399,60 @@ export default function EstimateEmail({
                   {/* Band 6: Action & Closing Note (White) */}
                   <tr>
                     <td style={{ padding: '28px 44px 36px 44px', backgroundColor: '#ffffff' }}>
-                      <p style={{ margin: '0 0 12px 0', fontSize: 14, lineHeight: '22px', color: '#3C4043' }}>
-                        If you approve this quote, please let us know or reply directly to this email to schedule your service.
-                      </p>
+                      {approveUrl ? (
+                        <div style={{ marginBottom: 22 }}>
+                          <p style={{ margin: '0 0 14px 0', fontSize: 14, lineHeight: '22px', color: '#3C4043' }}>
+                            Ready to move forward? Click below to approve this quote directly — no account or login needed.
+                          </p>
+                          <table role="presentation" cellPadding={0} cellSpacing={0} border={0}>
+                            <tbody>
+                              <tr>
+                                <td style={{ paddingRight: 10 }}>
+                                  <a
+                                    href={approveUrl}
+                                    style={{
+                                      display: 'inline-block',
+                                      backgroundColor: normalizedHeaderColor,
+                                      color: '#ffffff',
+                                      textDecoration: 'none',
+                                      fontSize: 14,
+                                      fontWeight: 700,
+                                      padding: '12px 24px',
+                                      borderRadius: 8,
+                                    }}
+                                  >
+                                    Approve Quote
+                                  </a>
+                                </td>
+                                {declineUrl ? (
+                                  <td>
+                                    <a
+                                      href={declineUrl}
+                                      style={{
+                                        display: 'inline-block',
+                                        backgroundColor: '#F3F4F6',
+                                        color: '#374151',
+                                        textDecoration: 'none',
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        padding: '12px 18px',
+                                        borderRadius: 8,
+                                        border: '1px solid #E5E7EB',
+                                      }}
+                                    >
+                                      Decline
+                                    </a>
+                                  </td>
+                                ) : null}
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p style={{ margin: '0 0 12px 0', fontSize: 14, lineHeight: '22px', color: '#3C4043' }}>
+                          If you approve this quote, please let us know or reply directly to this email to schedule your service.
+                        </p>
+                      )}
                       <p style={{ margin: 0, fontSize: 14, color: '#111111' }}>
                         Thank you for choosing <strong>{headerTitle}</strong>.
                       </p>

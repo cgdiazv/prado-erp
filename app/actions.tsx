@@ -32,6 +32,8 @@ import { loadCustomLaborRates } from '@/lib/customLaborRates';
 import { loadCustomMaterialsCatalog } from '@/lib/customMaterialsCatalog';
 import { reserveDocumentNumber } from '@/lib/documentNumbers';
 import { syncUploadedPhotosToCustomerGallery, type SyncPhotoInput } from '@/lib/customerPhotos';
+import { buildQuoteResponseUrl } from '@/lib/quoteApprovalToken';
+import { notifyOrganizationUsers } from '@/lib/webPush';
 import {
   isMissingLineItemsColumnError,
   loadQuoteInternalCostsFallback,
@@ -445,6 +447,12 @@ export async function updateJobStatusByDriver(jobId: string, status: 'scheduled'
     const { organization: org } = await getUserOrganization(user.id);
     if (!org) return { error: 'No organizational profile found.' };
 
+    const { data: jobRow } = await supabase
+      .from('jobs')
+      .select('id, job_type, properties(street_address, customers(first_name, last_name, company_name))')
+      .eq('id', jobId)
+      .maybeSingle();
+
     const { error } = await supabase
       .from('jobs')
       .update({
@@ -454,6 +462,31 @@ export async function updateJobStatusByDriver(jobId: string, status: 'scheduled'
       .eq('id', jobId);
 
     if (error) return { error: error.message };
+
+    if (status === 'in_progress' || status === 'completed') {
+      const propRaw = Array.isArray((jobRow as any)?.properties)
+        ? (jobRow as any).properties[0]
+        : (jobRow as any)?.properties;
+      const custRaw = Array.isArray(propRaw?.customers) ? propRaw.customers[0] : propRaw?.customers;
+      const customerLabel =
+        `${custRaw?.first_name || ''} ${custRaw?.last_name || ''}`.trim() ||
+        custRaw?.company_name ||
+        propRaw?.street_address ||
+        'Customer';
+      const jobLabel = jobRow?.job_type || 'Job';
+      const statusText = status === 'completed' ? 'completed' : 'started';
+
+      await notifyOrganizationUsers({
+        organizationId: org.id,
+        title: status === 'completed' ? `Job Completed: ${jobLabel}` : `Job In Progress: ${jobLabel}`,
+        body: `${jobLabel} for ${customerLabel} was marked ${statusText}.`,
+        type: 'job',
+        linkUrl: '/dashboard/schedule',
+        excludeUserId: user.id,
+      }).catch((notifyErr) => {
+        console.warn('[updateJobStatusByDriver] Push notification warning:', notifyErr);
+      });
+    }
 
     revalidatePath('/dashboard/driver-shift');
     revalidatePath('/dashboard/routing');
@@ -1153,6 +1186,28 @@ export async function completeJob(
       console.error('⚠️ Invoice recorded in database, but Resend pipe failed to deliver message:', emailErr);
     }
   }
+
+  // Notify organization users of completed job (in-app bell + Web Push)
+  const completedCustomerRaw = (job.properties as any)?.customers;
+  const completedCustomer = Array.isArray(completedCustomerRaw)
+    ? completedCustomerRaw[0]
+    : completedCustomerRaw;
+  const completedCustomerLabel =
+    `${completedCustomer?.first_name || ''} ${completedCustomer?.last_name || ''}`.trim() ||
+    completedCustomer?.company_name ||
+    'Customer';
+  await notifyOrganizationUsers({
+    organizationId: org.id,
+    title: `Job Completed: ${job.job_type}`,
+    body: `${job.job_type} for ${completedCustomerLabel} has been marked completed.`,
+    type: 'job',
+    linkUrl: completedCustomer?.id
+      ? `/dashboard/customers/${completedCustomer.id}?tab=jobs-log`
+      : '/dashboard/schedule',
+    excludeUserId: user?.id || null,
+  }).catch((notifyErr) => {
+    console.warn('[completeJob] Push notification warning:', notifyErr);
+  });
 
   revalidatePath('/');
   revalidatePath('/dashboard');
@@ -3570,6 +3625,8 @@ export async function sendEstimateByEmail(estimateId: string) {
     const resend = new Resend(process.env.RESEND_API_KEY);
     const fromAddress = getResendFromAddress({ email: process.env.RESEND_FROM_EMAIL, displayName: organizationName });
     const replyToAddress = user?.email || process.env.RESEND_REPLY_TO_EMAIL || undefined;
+    const approveUrl = buildQuoteResponseUrl({ estimateId, action: 'approve', locale: 'en' });
+    const declineUrl = buildQuoteResponseUrl({ estimateId, action: 'decline', locale: 'en' });
     const emailHtml = await render(
       EstimateEmail({
         customerName: `${customer.first_name} ${customer.last_name}`,
@@ -3580,6 +3637,8 @@ export async function sendEstimateByEmail(estimateId: string) {
         headerColor: documentEmailHeaderColor,
         paymentTerms: estimateForEmail.payment_terms,
         currencyCode: invoiceCurrencyCode,
+        approveUrl,
+        declineUrl,
       })
     );
 

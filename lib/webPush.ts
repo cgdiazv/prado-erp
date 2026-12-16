@@ -156,3 +156,79 @@ export async function createNotificationAndSendPush({
     pushResult,
   };
 }
+
+/**
+ * Resolves the organization owner and active members, then creates an in-app notification
+ * and dispatches a Web Push notification to each recipient.
+ */
+export async function notifyOrganizationUsers({
+  organizationId,
+  title,
+  body,
+  type = 'general',
+  linkUrl = '/dashboard',
+  excludeUserId,
+}: {
+  organizationId: string;
+  title: string;
+  body: string;
+  type?: 'job' | 'quote' | 'invoice' | 'customer' | 'system' | 'general';
+  linkUrl?: string;
+  excludeUserId?: string | null;
+}) {
+  if (!organizationId) return { notifiedCount: 0 };
+
+  const supabase = createAdminClient();
+  const recipientUserIds = new Set<string>();
+
+  try {
+    const [{ data: org }, { data: members }] = await Promise.all([
+      supabase
+        .from('organizations')
+        .select('owner_id')
+        .eq('id', organizationId)
+        .maybeSingle(),
+      supabase
+        .from('organization_members')
+        .select('user_id')
+        .eq('organization_id', organizationId),
+    ]);
+
+    if (org?.owner_id) {
+      recipientUserIds.add(org.owner_id);
+    }
+
+    for (const member of members || []) {
+      if (member?.user_id) {
+        recipientUserIds.add(member.user_id);
+      }
+    }
+  } catch (err) {
+    console.warn('[WebPush] Error resolving organization notification recipients:', err);
+  }
+
+  if (excludeUserId && recipientUserIds.size > 1) {
+    recipientUserIds.delete(excludeUserId);
+  }
+
+  if (recipientUserIds.size === 0) {
+    return { notifiedCount: 0 };
+  }
+
+  await Promise.all(
+    Array.from(recipientUserIds).map((userId) =>
+      createNotificationAndSendPush({
+        userId,
+        organizationId,
+        title,
+        body,
+        type,
+        linkUrl,
+      }).catch((err) => {
+        console.error(`[WebPush] Failed notifying user ${userId}:`, err);
+      })
+    )
+  );
+
+  return { notifiedCount: recipientUserIds.size };
+}
