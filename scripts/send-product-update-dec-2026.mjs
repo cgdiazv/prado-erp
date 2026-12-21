@@ -398,7 +398,8 @@ async function main() {
 
   console.log(`Broadcasting product update email to all ${tenants.length} tenant(s)...`);
   let sentCount = 0;
-  for (const tenant of tenants) {
+  for (let i = 0; i < tenants.length; i++) {
+    const tenant = tenants[i];
     const html = buildProductUpdateEmailHtml({
       recipientName: tenant.recipientName,
       organizationName: tenant.organizationName,
@@ -417,6 +418,10 @@ async function main() {
     } else {
       sentCount++;
       console.log(`Sent to ${tenant.email} (${tenant.organizationName || 'No Org'}) -> ID: ${data?.id}`);
+    }
+
+    if (i < tenants.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 650));
     }
   }
 
