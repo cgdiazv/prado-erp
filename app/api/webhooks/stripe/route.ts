@@ -6,6 +6,7 @@ import { getResendFromAddress } from '@/lib/resend';
 import { enqueueXeroCompletedJobInvoice } from '@/app/actions/xeroActions';
 import { syncInvoiceToQBO } from '@/app/actions/qboActions';
 import { formatCurrency, normalizeCurrencyCode } from '@/lib/currency';
+import { notifyOrganizationUsers } from '@/lib/webPush';
 
 // 1. Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -336,6 +337,17 @@ async function handleInvoiceCheckoutPaid(session: Stripe.Checkout.Session) {
         .select('name, owner_id')
         .eq('id', organizationId)
         .maybeSingle();
+
+      const invoiceNumberLabel = invoiceRow.invoice_number
+        ? `#${invoiceRow.invoice_number}`
+        : invoiceRow.id.slice(0, 8);
+      await notifyOrganizationUsers({
+        organizationId,
+        title: `Invoice Paid: ${customerName}`,
+        body: `${customerName} paid ${formatCurrency(totalAmount, currencyCode)} for Invoice ${invoiceNumberLabel}.`,
+        type: 'invoice',
+        linkUrl: '/dashboard/invoices-ledger',
+      });
 
       const ownerId = org?.owner_id;
       if (ownerId) {

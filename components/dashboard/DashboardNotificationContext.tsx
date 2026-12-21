@@ -40,6 +40,8 @@ interface DashboardNotificationContextValue {
   totalUnreadCount: number;
   isLoading: boolean;
   pushStatus: PushStatus;
+  shouldPromptPush: boolean;
+  dismissPushPrompt: () => void;
   markAsRead: (id: string | 'all') => Promise<void>;
   deleteNotification: (id: string | 'all') => Promise<void>;
   enablePushNotifications: () => Promise<{ success: boolean; error?: string }>;
@@ -64,6 +66,8 @@ const DashboardNotificationContext = createContext<DashboardNotificationContextV
   totalUnreadCount: 0,
   isLoading: false,
   pushStatus: defaultPushStatus,
+  shouldPromptPush: false,
+  dismissPushPrompt: () => {},
   markAsRead: async () => {},
   deleteNotification: async () => {},
   enablePushNotifications: async () => ({ success: false }),
@@ -90,17 +94,43 @@ export function DashboardNotificationProvider({
   const [dbNotifications, setDbNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [pushStatus, setPushStatus] = useState<PushStatus>(defaultPushStatus);
+  const [isPushStatusReady, setIsPushStatusReady] = useState(false);
+  const [isPushPromptDismissed, setIsPushPromptDismissed] = useState(false);
 
-  // Check Web Push status
+  const dismissStorageKey = `prado_push_prompt_dismissed_v1:${userId || 'anon'}`;
+
+  // Check Web Push status & dismissal preference
   useEffect(() => {
     let isMounted = true;
+    try {
+      if (typeof window !== 'undefined' && localStorage.getItem(dismissStorageKey) === 'true') {
+        setIsPushPromptDismissed(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
     getPushStatus().then((status) => {
-      if (isMounted) setPushStatus(status);
+      if (isMounted) {
+        setPushStatus(status);
+        setIsPushStatusReady(true);
+      }
     });
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [dismissStorageKey]);
+
+  const dismissPushPrompt = useCallback(() => {
+    setIsPushPromptDismissed(true);
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(dismissStorageKey, 'true');
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [dismissStorageKey]);
 
   const refreshNotifications = useCallback(async () => {
     if (!userId) return;
@@ -236,12 +266,20 @@ export function DashboardNotificationProvider({
     }
   }, [refreshNotifications]);
 
+  const shouldPromptPush =
+    isPushStatusReady &&
+    pushStatus.isSupported &&
+    !pushStatus.isSubscribed &&
+    pushStatus.permission !== 'denied' &&
+    !isPushPromptDismissed;
+
   // Calculate unread items
   const unreadDbCount = dbNotifications.filter((n) => !n.read_at).length;
   const staticWarningsCount =
     (hasIncompleteProfile ? 1 : 0) +
     (hasIncompleteOrgProfile ? 1 : 0) +
-    accountingWarnings.length;
+    accountingWarnings.length +
+    (shouldPromptPush ? 1 : 0);
   const totalUnreadCount = unreadDbCount + staticWarningsCount;
 
   // Sync with App Badging API on supported devices / PWAs
@@ -269,6 +307,8 @@ export function DashboardNotificationProvider({
         totalUnreadCount,
         isLoading,
         pushStatus,
+        shouldPromptPush,
+        dismissPushPrompt,
         markAsRead,
         deleteNotification,
         enablePushNotifications,
