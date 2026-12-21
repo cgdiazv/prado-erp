@@ -80,7 +80,16 @@ async function main() {
     process.exit(1);
   }
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL || 'https://pradojob.com').replace(/\/+$/, '');
+  const baseUrlArgIdx = args.indexOf('--base-url');
+  const explicitBaseUrl =
+    baseUrlArgIdx !== -1 && args[baseUrlArgIdx + 1] ? args[baseUrlArgIdx + 1].trim() : '';
+  const envBaseUrl = (process.env.PRODUCTION_APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL || '').trim();
+  const isLocalUrl = (url: string) => /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(\/|$)/i.test(url);
+  const resolvedBaseUrl =
+    explicitBaseUrl ||
+    (envBaseUrl && !isLocalUrl(envBaseUrl) ? envBaseUrl : 'https://pradojob.com');
+  const baseUrl = resolvedBaseUrl.replace(/\/+$/, '');
+  console.log(`Using public base URL: ${baseUrl}`);
   const resend = new Resend(resendApiKey);
   const from = getResendFromAddress({ displayName: 'Prado' });
   const replyTo = process.env.RESEND_REPLY_TO_EMAIL || 'support@pradocommerce.com';
