@@ -148,31 +148,20 @@ function normalizeStoredState(stored: SerializedRouteState | null, jobs: Job[], 
     return base;
   }
 
-  const jobIdSet = new Set(jobs.map((job) => job.id));
-  const usedIds = new Set<string>();
-
+  // Always trust the database for vehicle assignment (job.truck_id).
+  // Only reuse localStorage to preserve the stop sequence within each vehicle's DB-assigned jobs.
   const normalizedTruckRoutes: Record<string, string[]> = {};
   trucks.forEach((truck) => {
-    const storedTruckRoute = stored.truckRoutes?.[truck.id] || [];
-    const filtered = storedTruckRoute.filter((jobId) => jobIdSet.has(jobId) && !usedIds.has(jobId));
-    filtered.forEach((jobId) => usedIds.add(jobId));
-    normalizedTruckRoutes[truck.id] = filtered;
-  });
-
-  const normalizedUnassigned = (stored.unassignedIds || []).filter((jobId) => jobIdSet.has(jobId) && !usedIds.has(jobId));
-  normalizedUnassigned.forEach((jobId) => usedIds.add(jobId));
-
-  sortJobs(jobs).forEach((job) => {
-    if (usedIds.has(job.id)) return;
-    if (job.truck_id && normalizedTruckRoutes[job.truck_id]) {
-      normalizedTruckRoutes[job.truck_id].push(job.id);
-      return;
-    }
-    normalizedUnassigned.push(job.id);
+    const dbAssignedIds = base.truckRoutes[truck.id] || [];
+    const dbAssignedSet = new Set(dbAssignedIds);
+    const storedOrder = (stored.truckRoutes?.[truck.id] || []).filter((jobId) => dbAssignedSet.has(jobId));
+    const storedSet = new Set(storedOrder);
+    const remaining = dbAssignedIds.filter((jobId) => !storedSet.has(jobId));
+    normalizedTruckRoutes[truck.id] = [...storedOrder, ...remaining];
   });
 
   return {
-    unassignedIds: normalizedUnassigned,
+    unassignedIds: base.unassignedIds,
     truckRoutes: normalizedTruckRoutes,
   };
 }
@@ -397,12 +386,12 @@ export default function RouteEngine({
     }
   };
 
-  const chooseTruckForJob = (job: Job) => {
+  const chooseTruckForJob = (job: Job, currentState: RouteState = routeState) => {
     if (routeTrucks.length === 0) return null;
 
     const assignedWithCentroid = routeTrucks
       .map((truck) => {
-        const routeJobIds = routeState.truckRoutes[truck.id] || [];
+        const routeJobIds = currentState.truckRoutes[truck.id] || [];
         const routeJobsForTruck = routeJobIds.map((jobId) => jobMap.get(jobId)).filter((entry): entry is Job => !!entry);
         const centroid = routeCentroid(routeJobsForTruck);
         return {
@@ -415,8 +404,8 @@ export default function RouteEngine({
 
     if (assignedWithCentroid.length === 0) {
       const leastLoaded = [...routeTrucks].sort((left, right) => {
-        const leftCount = routeState.truckRoutes[left.id]?.length || 0;
-        const rightCount = routeState.truckRoutes[right.id]?.length || 0;
+        const leftCount = currentState.truckRoutes[left.id]?.length || 0;
+        const rightCount = currentState.truckRoutes[right.id]?.length || 0;
         return leftCount - rightCount;
       });
       return leastLoaded[0]?.id || null;
@@ -437,30 +426,25 @@ export default function RouteEngine({
   };
 
   const assignJobToTruck = async (jobId: string, truckId: string | null, beforeJobId?: string | null) => {
-    let nextState: RouteState = routeState;
-    setRouteState((previous) => {
-      const job = jobMap.get(jobId);
-      if (!job) return previous;
+    const job = jobMap.get(jobId);
+    if (!job) return;
 
-      const cleaned = removeJobFromState(previous, jobId);
+    const cleaned = removeJobFromState(routeState, jobId);
+    const nextState: RouteState =
+      typeof truckId === 'string' && truckId
+        ? {
+            ...cleaned,
+            truckRoutes: {
+              ...cleaned.truckRoutes,
+              [truckId]: insertJobId(cleaned.truckRoutes[truckId] || [], jobId, beforeJobId),
+            },
+          }
+        : {
+            ...cleaned,
+            unassignedIds: insertJobId(cleaned.unassignedIds, jobId, beforeJobId),
+          };
 
-      if (typeof truckId === 'string' && truckId) {
-        nextState = {
-          ...cleaned,
-          truckRoutes: {
-            ...cleaned.truckRoutes,
-            [truckId]: insertJobId(cleaned.truckRoutes[truckId] || [], jobId, beforeJobId),
-          },
-        };
-      } else {
-        nextState = {
-          ...cleaned,
-          unassignedIds: insertJobId(cleaned.unassignedIds, jobId, beforeJobId),
-        };
-      }
-      return nextState;
-    });
-
+    setRouteState(nextState);
     await syncRouteChanges(nextState, jobId);
   };
 
@@ -497,7 +481,7 @@ export default function RouteEngine({
     for (const jobId of routeState.unassignedIds) {
       const job = jobMap.get(jobId);
       if (!job) continue;
-      const bestTruck = chooseTruckForJob(job);
+      const bestTruck = chooseTruckForJob(job, nextState);
       if (bestTruck) {
         const cleaned = removeJobFromState(nextState, jobId);
         nextState = {
@@ -523,17 +507,14 @@ export default function RouteEngine({
   };
 
   const optimizeTruckRoute = async (truckId: string) => {
-    let nextState: RouteState = routeState;
-    setRouteState((previous) => {
-      nextState = {
-        ...previous,
-        truckRoutes: {
-          ...previous.truckRoutes,
-          [truckId]: optimizeJobOrder(previous.truckRoutes[truckId] || [], jobMap),
-        },
-      } satisfies RouteState;
-      return nextState;
-    });
+    const nextState: RouteState = {
+      ...routeState,
+      truckRoutes: {
+        ...routeState.truckRoutes,
+        [truckId]: optimizeJobOrder(routeState.truckRoutes[truckId] || [], jobMap),
+      },
+    };
+    setRouteState(nextState);
     await syncRouteChanges(nextState);
   };
 

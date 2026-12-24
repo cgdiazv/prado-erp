@@ -429,7 +429,11 @@ export async function updateJobTruckAssignment(jobId: string, truckId: string | 
     if (error) return { error: error.message };
 
     revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
     revalidatePath('/dashboard/schedule');
+    revalidatePath('/[lng]/dashboard/schedule', 'page');
+    revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
     return { success: true };
   } catch (err: unknown) {
     return { error: (err as Error)?.message || 'Failed to update job assignment.' };
@@ -489,8 +493,11 @@ export async function updateJobStatusByDriver(jobId: string, status: 'scheduled'
     }
 
     revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
     revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
     revalidatePath('/dashboard/schedule');
+    revalidatePath('/[lng]/dashboard/schedule', 'page');
     revalidatePath('/dashboard/customers/[id]', 'page');
     revalidatePath('/[lng]/dashboard/customers/[id]', 'page');
     return { success: true };
@@ -561,7 +568,11 @@ export async function syncVehicleRouteOrder(
     await Promise.all(updatePromises);
 
     revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
     revalidatePath('/dashboard/schedule');
+    revalidatePath('/[lng]/dashboard/schedule', 'page');
+    revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
     return { success: true };
   } catch (err: unknown) {
     return { error: (err as Error)?.message || 'Failed to sync route order.' };

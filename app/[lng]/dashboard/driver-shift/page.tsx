@@ -59,23 +59,41 @@ export default async function DriverShiftPage({
 
   const propertyIds = (properties || []).map((p) => p.id);
 
-  // Fetch jobs assigned to fleet properties
-  const { data: rawJobs } = propertyIds.length > 0
+  // Fetch jobs assigned to fleet properties (using * so missing optional columns like route_order never break the query)
+  const { data: rawJobs, error: jobsError } = propertyIds.length > 0
     ? await supabase
         .from('jobs')
         .select(
-          'id, truck_id, route_order, job_type, status, scheduled_date, notes, cost_amount, properties(street_address, city, state, zip_code, latitude, longitude, customer_id, customers(first_name, last_name, company_name, phone, email))'
+          '*, truck_id, properties(street_address, city, state, zip_code, latitude, longitude, customer_id, customers(first_name, last_name, company_name, phone, email))'
         )
         .in('property_id', propertyIds)
-        .order('route_order', { ascending: true, nullsFirst: false })
-    : { data: [] };
+        .neq('status', 'archived')
+        .order('scheduled_date', { ascending: true })
+    : { data: [], error: null };
+
+  if (jobsError) {
+    console.error('[DriverShiftPage] Failed to load jobs:', jobsError.message);
+  }
+
+  const jobs = (rawJobs || []).sort((a: any, b: any) => {
+    const aOrder = a.route_order;
+    const bOrder = b.route_order;
+    if (aOrder !== null && aOrder !== undefined && bOrder !== null && bOrder !== undefined) {
+      return aOrder - bOrder;
+    }
+    if (aOrder !== null && aOrder !== undefined) return -1;
+    if (bOrder !== null && bOrder !== undefined) return 1;
+    const aTime = a.scheduled_date ? new Date(a.scheduled_date).getTime() : 0;
+    const bTime = b.scheduled_date ? new Date(b.scheduled_date).getTime() : 0;
+    return aTime - bTime;
+  });
 
   return (
     <main className="flex-1 overflow-y-auto">
       <div className="w-full px-6 md:px-10 pt-10 pb-8 text-left">
         <DriverShiftPortal
           trucks={trucks || []}
-          jobs={(rawJobs as any) || []}
+          jobs={jobs as any}
           locale={locale}
           userEmail={user.email}
           userName={user.user_metadata?.full_name}
