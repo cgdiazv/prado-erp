@@ -368,7 +368,6 @@ export async function GET(
     // -------------------------------------------------------------
     currentY -= 20;
     const colWidth = CONTENT_WIDTH / 2 - 10;
-    const col2X = MARGIN + colWidth + 20;
 
     // Col 1: INVOICE TO (Customer)
     page.drawText(isEs ? 'FACTURAR A' : 'INVOICE TO', {
@@ -433,19 +432,36 @@ export async function GET(
       billToY -= 12;
     }
 
-    // Col 2: INVOICE DETAILS
-    page.drawText(isEs ? 'DATOS DE LA FACTURA' : 'INVOICE DETAILS', {
-      x: col2X,
+    // Col 2: INVOICE DETAILS (compact right-aligned block with tight label-to-value spacing)
+    const detailsHeading = isEs ? 'DATOS DE LA FACTURA' : 'INVOICE DETAILS';
+    const detailRows: Array<{ label: string; val: string }> = [
+      { label: isEs ? 'Fecha de Emisión:' : 'Invoice Date:', val: formatDate(invoice.created_at || invoice.due_date) },
+      { label: isEs ? 'Fecha de Vencimiento:' : 'Due Date:', val: formatDate(invoice.due_date) },
+      { label: isEs ? 'Condiciones de Pago:' : 'Payment Terms:', val: paymentTerms },
+      { label: isEs ? 'Moneda:' : 'Currency:', val: currency },
+    ];
+    if (isPaid && invoice.paid_at) {
+      detailRows.push({ label: isEs ? 'Fecha de Pago:' : 'Paid On:', val: formatDate(invoice.paid_at) });
+    }
+
+    const maxLabelWidth = Math.max(...detailRows.map((r) => regularFont.widthOfTextAtSize(r.label, 8.5)));
+    const maxValWidth = Math.max(...detailRows.map((r) => boldFont.widthOfTextAtSize(r.val, 8.5)));
+    const headingWidth = boldFont.widthOfTextAtSize(detailsHeading, 8.5);
+    const detailsBlockWidth = Math.min(colWidth, Math.max(headingWidth, maxLabelWidth + 16 + maxValWidth));
+    const detailsColX = PAGE_WIDTH - MARGIN - detailsBlockWidth;
+
+    page.drawText(detailsHeading, {
+      x: detailsColX,
       y: currentY,
       size: 8.5,
       font: boldFont,
       color: rgb(0.45, 0.5, 0.55),
     });
 
-    let detailsY = currentY - 14;
+    let detailsY = currentY - 13;
     const drawDetailRow = (label: string, val: string) => {
       page.drawText(label, {
-        x: col2X,
+        x: detailsColX,
         y: detailsY,
         size: 8.5,
         font: regularFont,
@@ -459,15 +475,11 @@ export async function GET(
         font: boldFont,
         color: rgb(0.15, 0.18, 0.22),
       });
-      detailsY -= 14;
+      detailsY -= 12.5;
     };
 
-    drawDetailRow(isEs ? 'Fecha de Emisión:' : 'Invoice Date:', formatDate(invoice.created_at || invoice.due_date));
-    drawDetailRow(isEs ? 'Fecha de Vencimiento:' : 'Due Date:', formatDate(invoice.due_date));
-    drawDetailRow(isEs ? 'Condiciones de Pago:' : 'Payment Terms:', paymentTerms);
-    drawDetailRow(isEs ? 'Moneda:' : 'Currency:', currency);
-    if (isPaid && invoice.paid_at) {
-      drawDetailRow(isEs ? 'Fecha de Pago:' : 'Paid On:', formatDate(invoice.paid_at));
+    for (const row of detailRows) {
+      drawDetailRow(row.label, row.val);
     }
 
     // -------------------------------------------------------------

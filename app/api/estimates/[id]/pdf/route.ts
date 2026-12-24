@@ -397,7 +397,6 @@ export async function GET(
     // -------------------------------------------------------------
     currentY -= 20;
     const colWidth = CONTENT_WIDTH / 2 - 10;
-    const col2X = MARGIN + colWidth + 20;
 
     // Col 1: QUOTE FOR (Customer)
     page.drawText(isEs ? 'COTIZAR A' : 'QUOTE FOR', {
@@ -462,19 +461,33 @@ export async function GET(
       quoteToY -= 12;
     }
 
-    // Col 2: QUOTE DETAILS
-    page.drawText(isEs ? 'DATOS DE LA COTIZACIÓN' : 'QUOTE DETAILS', {
-      x: col2X,
+    // Col 2: QUOTE DETAILS (compact right-aligned block with tight label-to-value spacing)
+    const detailsHeading = isEs ? 'DATOS DE LA COTIZACIÓN' : 'QUOTE DETAILS';
+    const detailRows: Array<{ label: string; val: string }> = [
+      { label: isEs ? 'Fecha de Cotización:' : 'Quote Date:', val: formatDate(estimate.created_at) },
+      { label: isEs ? 'Título de Servicio:' : 'Service Title:', val: truncateText(estimate.title || 'General Service', 24) },
+      { label: isEs ? 'Condiciones de Pago:' : 'Payment Terms:', val: paymentTerms },
+      { label: isEs ? 'Moneda:' : 'Currency:', val: currency },
+    ];
+
+    const maxLabelWidth = Math.max(...detailRows.map((r) => regularFont.widthOfTextAtSize(r.label, 8.5)));
+    const maxValWidth = Math.max(...detailRows.map((r) => boldFont.widthOfTextAtSize(r.val, 8.5)));
+    const headingWidth = boldFont.widthOfTextAtSize(detailsHeading, 8.5);
+    const detailsBlockWidth = Math.min(colWidth, Math.max(headingWidth, maxLabelWidth + 16 + maxValWidth));
+    const detailsColX = PAGE_WIDTH - MARGIN - detailsBlockWidth;
+
+    page.drawText(detailsHeading, {
+      x: detailsColX,
       y: currentY,
       size: 8.5,
       font: boldFont,
       color: rgb(0.45, 0.5, 0.55),
     });
 
-    let detailsY = currentY - 14;
+    let detailsY = currentY - 13;
     const drawDetailRow = (label: string, val: string) => {
       page.drawText(label, {
-        x: col2X,
+        x: detailsColX,
         y: detailsY,
         size: 8.5,
         font: regularFont,
@@ -488,13 +501,12 @@ export async function GET(
         font: boldFont,
         color: rgb(0.15, 0.18, 0.22),
       });
-      detailsY -= 14;
+      detailsY -= 12.5;
     };
 
-    drawDetailRow(isEs ? 'Fecha de Cotización:' : 'Quote Date:', formatDate(estimate.created_at));
-    drawDetailRow(isEs ? 'Título de Servicio:' : 'Service Title:', truncateText(estimate.title || 'General Service', 24));
-    drawDetailRow(isEs ? 'Condiciones de Pago:' : 'Payment Terms:', paymentTerms);
-    drawDetailRow(isEs ? 'Moneda:' : 'Currency:', currency);
+    for (const row of detailRows) {
+      drawDetailRow(row.label, row.val);
+    }
 
     // -------------------------------------------------------------
     // LINE ITEMS TABLE

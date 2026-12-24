@@ -46,7 +46,7 @@ function MapBoundsUpdater({ stops }: { stops: MapStop[] }) {
 
     if (stops.length === 1 && stops[0].latitude !== null && stops[0].longitude !== null) {
       map.setCenter({ lat: Number(stops[0].latitude), lng: Number(stops[0].longitude) });
-      map.setZoom(13);
+      map.setZoom(14);
       return;
     }
 
@@ -85,7 +85,7 @@ export default function DispatchMap({
         {apiKey ? (
           <Map
             defaultCenter={validStops[0] ? { lat: Number(validStops[0].latitude), lng: Number(validStops[0].longitude) } : defaultCenter}
-            defaultZoom={12}
+            defaultZoom={14}
             gestureHandling={'cooperative'}
             disableDefaultUI={false}
           >
