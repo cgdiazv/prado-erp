@@ -295,9 +295,9 @@ export default function RouteEngine({
   const removeLabel = isEs ? 'Quitar' : 'Remove';
 
   const normalizeInitialTab = (tab?: string): TabType => {
-    if (tab === 'unassigned' || tab === 'unassigned-jobs') return 'unassigned';
+    if (tab === 'map') return 'map';
     if (tab === 'routes' || tab === 'fleet-routes' || tab === 'assigned' || tab === 'assigned-jobs') return 'routes';
-    return 'map';
+    return 'unassigned';
   };
 
   const [activeTab, setActiveTab] = useState<TabType>(() => normalizeInitialTab(initialTab));
@@ -306,7 +306,7 @@ export default function RouteEngine({
     setActiveTab(tabId);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
-      if (tabId === 'map') {
+      if (tabId === 'unassigned') {
         url.searchParams.delete('tab');
       } else {
         url.searchParams.set('tab', tabId);
@@ -715,10 +715,6 @@ export default function RouteEngine({
     warningTitle?: string;
   }> = [
     {
-      id: 'map',
-      label: isEs ? 'Mapa' : 'Map',
-    },
-    {
       id: 'unassigned',
       label: translations.dashboard.unassignedJobs || (isEs ? 'Trabajos sin asignar' : 'Unassigned Jobs'),
       count: trueUnassignedIds.length,
@@ -731,6 +727,10 @@ export default function RouteEngine({
       count: assignedJobRows.length,
       hasWarning: overloadedTrucks.length > 0,
       warningTitle: `${overloadedTrucks.length} ${translations.dashboard.routeCapacityWarning}`,
+    },
+    {
+      id: 'map',
+      label: isEs ? 'Mapa' : 'Map',
     },
   ];
 
