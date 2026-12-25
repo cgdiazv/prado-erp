@@ -17,6 +17,7 @@ import type {
   VehicleLockInfo,
 } from '@/lib/driverAssignments';
 import {
+  Calendar,
   Car,
   CheckCircle2,
   Clock,
@@ -894,8 +895,8 @@ export default function DriverShiftPortal({
         </div>
 
         {/* Shift Action Controls: Vehicle Selector + Start/End Shift */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="relative inline-flex items-center">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
+          <div className="relative inline-flex items-center w-full sm:w-auto">
             <Car className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <select
               value={selectedVehicleId}
@@ -911,7 +912,7 @@ export default function DriverShiftPortal({
                   ? 'Seleccionar vehículo'
                   : 'Select vehicle'
               }
-              className="pl-8 pr-7 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-700 shadow-2xs cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed max-w-[230px]"
+              className="w-full sm:w-auto pl-8 pr-7 py-2 sm:py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-700 shadow-2xs cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed sm:max-w-[230px]"
             >
               <option value="">
                 {vehicles.length === 0
@@ -948,8 +949,8 @@ export default function DriverShiftPortal({
           </div>
 
           {isShiftActive ? (
-            <div className="flex items-center gap-2">
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 flex items-center gap-2 shadow-2xs">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 sm:py-1.5 flex items-center gap-2 shadow-2xs shrink-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-xs font-bold text-emerald-800 font-mono">
                   {formatTimer(elapsedSeconds)}
@@ -959,7 +960,7 @@ export default function DriverShiftPortal({
                 type="button"
                 onClick={handleEndShift}
                 disabled={shiftSubmitting}
-                className="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition duration-150 cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+                className="flex-1 sm:flex-none justify-center px-3.5 py-2 sm:py-1.5 rounded-lg font-semibold text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition duration-150 cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 {isEs ? 'Finalizar Turno' : 'End Shift'}
@@ -977,7 +978,7 @@ export default function DriverShiftPortal({
                     : 'Select a vehicle to start your shift'
                   : undefined
               }
-              className="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition duration-150 cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full sm:w-auto justify-center px-3.5 py-2 sm:py-1.5 rounded-lg font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition duration-150 cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Clock className="w-3.5 h-3.5" />
               {isEs ? 'Iniciar Turno' : 'Start Shift'}
@@ -1235,7 +1236,7 @@ export default function DriverShiftPortal({
           </div>
         </div>
 
-        {/* Jobs Table */}
+        {/* Jobs List: Mobile Cards + Desktop Table */}
         {displayedJobs.length === 0 ? (
           <div className="p-6">
             <div className="text-center py-12 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
@@ -1251,8 +1252,200 @@ export default function DriverShiftPortal({
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <>
+            {/* Mobile Cards View (< md) */}
+            <div className="md:hidden p-4 space-y-3.5 bg-slate-50/50">
+              {displayedJobs.map((job) => {
+                const customer = job.properties?.customers;
+                const customerName = customer?.company_name
+                  ? customer.company_name
+                  : customer?.first_name || customer?.last_name
+                  ? `${customer.first_name || ''} ${customer.last_name || ''}`.trim()
+                  : isEs
+                  ? 'Sin cliente'
+                  : 'Unassigned';
+
+                const address = job.properties?.street_address
+                  ? `${job.properties.street_address}${job.properties.city ? `, ${job.properties.city}` : ''}${job.properties.state ? `, ${job.properties.state}` : ''}`
+                  : isEs
+                  ? 'Sin dirección'
+                  : 'No address';
+
+                const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
+                const isCompleted = job.status === 'completed';
+                const isInProgress = job.status === 'dispatched' || job.status === 'in_progress';
+                const isUpdating = updatingJobId === job.id;
+                const displayNotes = formatJobDisplayNotes(job.notes);
+
+                return (
+                  <div
+                    key={job.id}
+                    className={`rounded-xl border p-4 shadow-2xs space-y-3.5 transition ${
+                      isCompleted
+                        ? 'bg-slate-50 border-slate-200'
+                        : isInProgress
+                        ? 'bg-white border-emerald-300 ring-1 ring-emerald-200'
+                        : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    {/* Top Row: Job Title + Status Badge */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                          {job.job_type}
+                        </h3>
+                        {!matchesDriver(activeDriver, job) && selectedVehicleId && job.truck_id === selectedVehicleId && (
+                          <span className="inline-block text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                            {isEs ? 'Preasignado al vehículo' : 'Vehicle route'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="shrink-0">
+                        {isCompleted ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {isEs ? 'Completado' : 'Completed'}
+                          </span>
+                        ) : isInProgress ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                            {isEs ? 'En Progreso' : 'In Progress'}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                            {isEs ? 'Programado' : 'Scheduled'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Details Stack */}
+                    <div className="space-y-2 text-xs text-slate-600">
+                      <div className="flex items-center gap-2 text-slate-800 font-medium">
+                        <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{customerName}</span>
+                      </div>
+
+                      <div className="flex items-start gap-2">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                        <span>{address}</span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-slate-700">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{formatScheduledDate(job.scheduled_date, isEs)}</span>
+                      </div>
+
+                      {displayNotes && (
+                        <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-2">
+                          {displayNotes}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Full-Width Touch Action Buttons */}
+                    <div className="pt-3 border-t border-slate-100 space-y-2">
+                      {!isCompleted ? (
+                        !isInProgress ? (
+                          <button
+                            type="button"
+                            onClick={() => handleJobStatusChange(job.id, 'dispatched')}
+                            disabled={isUpdating}
+                            className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-2xs transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                          >
+                            <Play className="w-4 h-4 fill-current" />
+                            <span>{isEs ? 'Iniciar Trabajo' : 'Start Job'}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setCompletingJob(job)}
+                            disabled={isUpdating}
+                            className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>{isEs ? 'Completar Trabajo' : 'Complete Job'}</span>
+                          </button>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleJobStatusChange(job.id, 'scheduled')}
+                          disabled={isUpdating}
+                          className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>{isEs ? 'Reabrir Trabajo' : 'Reopen Job'}</span>
+                        </button>
+                      )}
+
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition flex items-center justify-center gap-2"
+                      >
+                        <Navigation className="w-4 h-4 text-blue-600" />
+                        <span>{isEs ? 'Navegar (Google Maps)' : 'Navigate in Google Maps'}</span>
+                      </a>
+
+                      {customer?.phone && (
+                        <a
+                          href={`tel:${customer.phone}`}
+                          className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 transition flex items-center justify-center gap-2"
+                        >
+                          <Phone className="w-4 h-4" />
+                          <span>
+                            {isEs ? 'Llamar Cliente' : 'Call Customer'} ({customer.phone})
+                          </span>
+                        </a>
+                      )}
+
+                      {!isInProgress && !isCompleted && (
+                        <button
+                          type="button"
+                          onClick={() => setCompletingJob(job)}
+                          disabled={isUpdating}
+                          className="w-full py-2 px-4 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <span>{isEs ? 'Marcar como Completado' : 'Mark Completed'}</span>
+                        </button>
+                      )}
+
+                      {isInProgress && !isCompleted && (
+                        <button
+                          type="button"
+                          onClick={() => handleJobStatusChange(job.id, 'scheduled')}
+                          disabled={isUpdating}
+                          className="w-full py-2 px-4 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>{isEs ? 'Volver a Programado' : 'Reset to Scheduled'}</span>
+                        </button>
+                      )}
+
+                      {canManageDrivers && !isCompleted && (
+                        <button
+                          type="button"
+                          onClick={() => handleUnassignJob(job.id)}
+                          disabled={isUpdating}
+                          className="w-full py-2 px-4 rounded-lg text-xs font-medium bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                          <UserMinus className="w-3.5 h-3.5" />
+                          <span>{isEs ? 'Desasignar Conductor' : 'Unassign Driver'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table View (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <th className="py-3 px-4 min-w-[260px] w-[30%]">{isEs ? 'Trabajo' : 'Job'}</th>
@@ -1364,9 +1557,10 @@ export default function DriverShiftPortal({
                     </tr>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
