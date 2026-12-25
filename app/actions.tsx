@@ -5235,6 +5235,166 @@ export async function inviteTeamMember(payload: AddTeamMemberPayload) {
   }
 }
 
+export async function updateTeamMember(payload: {
+  organizationId: string;
+  userId?: string | null;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone?: string | null;
+  role: 'owner' | 'manager' | 'supervisor' | 'dispatcher' | 'billing' | 'subcontractor' | 'driver';
+  locale?: string;
+}) {
+  try {
+    const locale = payload.locale || 'en';
+    const supabase = await createClient();
+    const supabaseAdmin = createAdminClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { success: false, error: 'Unauthorized.' };
+    }
+
+    const { organization, role: actorRole } = await getUserOrganization(user.id);
+    if (!organization || organization.id !== payload.organizationId) {
+      return { success: false, error: 'Workspace not found.' };
+    }
+
+    const normalizedActorRole = String(actorRole || '').toLowerCase();
+    if (!['owner', 'admin', 'manager'].includes(normalizedActorRole)) {
+      return { success: false, error: 'Only workspace owners or managers can edit team members.' };
+    }
+
+    const validRoles = ['owner', 'manager', 'supervisor', 'dispatcher', 'billing', 'subcontractor', 'driver'];
+    if (!validRoles.includes(payload.role)) {
+      return { success: false, error: 'Invalid permission role.' };
+    }
+
+    const normalizedEmail = normalizeAuthEmail(payload.email);
+    const firstName = (payload.firstName || '').trim();
+    const lastName = (payload.lastName || '').trim();
+    const phone = (payload.phone || '').trim() || null;
+
+    let targetUserId = (payload.userId || '').trim() || null;
+    if (!targetUserId && normalizedEmail) {
+      const { data: authEntry } = await findAuthUserIndexByEmail(supabaseAdmin, normalizedEmail);
+      targetUserId = authEntry?.user_id || null;
+    }
+
+    if (!targetUserId) {
+      const { data: usersPage } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+      const matched = (usersPage?.users || []).find(
+        (u) => normalizeAuthEmail(u.email || '') === normalizedEmail
+      );
+      targetUserId = matched?.id || null;
+    }
+
+    if (!targetUserId) {
+      return { success: false, error: 'Team member account not found.' };
+    }
+
+    const { data: orgRow } = await supabaseAdmin
+      .from('organizations')
+      .select('owner_id')
+      .eq('id', payload.organizationId)
+      .maybeSingle();
+
+    const isOrgOwner = orgRow?.owner_id === targetUserId;
+
+    // Verify member belongs to this organization
+    if (!isOrgOwner) {
+      const { data: membership } = await supabaseAdmin
+        .from('organization_users')
+        .select('user_id, role')
+        .eq('organization_id', payload.organizationId)
+        .eq('user_id', targetUserId)
+        .maybeSingle();
+
+      if (!membership) {
+        return { success: false, error: 'Member not found in this organization.' };
+      }
+
+      // Update role in organization_users
+      const { error: roleErr } = await supabaseAdmin
+        .from('organization_users')
+        .update({ role: payload.role })
+        .eq('organization_id', payload.organizationId)
+        .eq('user_id', targetUserId);
+
+      if (roleErr) {
+        return { success: false, error: roleErr.message };
+      }
+
+      // Keep invitation role synced if a matching row exists
+      await supabaseAdmin
+        .from('organization_invitations')
+        .update({ role: payload.role })
+        .eq('organization_id', payload.organizationId)
+        .eq('email', normalizedEmail);
+    }
+
+    // Upsert user_profiles so first_name, last_name, phone show everywhere (Teams, Dispatch, Driver Shift)
+    const { error: profileErr } = await supabaseAdmin
+      .from('user_profiles')
+      .upsert(
+        {
+          user_id: targetUserId,
+          first_name: firstName,
+          last_name: lastName,
+          phone,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' }
+      );
+
+    if (profileErr) {
+      return { success: false, error: profileErr.message };
+    }
+
+    // Best-effort sync of full_name into auth user metadata
+    const fullName = `${firstName} ${lastName}`.trim();
+    if (fullName) {
+      try {
+        await supabaseAdmin.auth.admin.updateUserById(targetUserId, {
+          user_metadata: {
+            first_name: firstName,
+            last_name: lastName,
+            full_name: fullName,
+          },
+        });
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    revalidatePath('/dashboard/settings');
+    revalidatePath(`/${locale}/dashboard/settings`);
+    revalidatePath('/dashboard/settings/team-settings');
+    revalidatePath(`/${locale}/dashboard/settings/team-settings`);
+    revalidatePath('/dashboard/routing');
+    revalidatePath(`/${locale}/dashboard/routing`);
+    revalidatePath('/dashboard/driver-shift');
+    revalidatePath(`/${locale}/dashboard/driver-shift`);
+    revalidatePath('/dashboard/schedule');
+    revalidatePath(`/${locale}/dashboard/schedule`);
+
+    return {
+      success: true,
+      member: {
+        user_id: targetUserId,
+        email: normalizedEmail,
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        role: isOrgOwner ? 'owner' : payload.role,
+      },
+    };
+  } catch (error: unknown) {
+    console.error('Failed to update team member:', error);
+    return { success: false, error: (error as Error)?.message || 'Failed to update team member.' };
+  }
+}
+
 export async function removeTeamMember(organizationId: string, email: string) {
   try {
     const supabase = await createClient();

@@ -1,12 +1,20 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { inviteTeamMember, removeTeamMember, getTeamMembers, saveOrganizationRolePermissions } from '@/app/actions';
+import {
+  inviteTeamMember,
+  removeTeamMember,
+  updateTeamMember,
+  getTeamMembers,
+  saveOrganizationRolePermissions,
+} from '@/app/actions';
+import { Loader2, Pencil, Trash2 } from 'lucide-react';
 import { DASHBOARD_MODULES, DEFAULT_ROLE_MODULES, type DashboardRolePermissionsMap } from '@/lib/dashboardRolePermissions';
 import { getTranslations } from '@/lib/translations';
 import { createClient as createBrowserSupabaseClient } from '@/lib/supabaseClient';
 
 interface TeamMember {
+  user_id?: string;
   email: string;
   first_name?: string;
   last_name?: string;
@@ -116,6 +124,14 @@ export default function TeamsPanel({
   const [editingRole, setEditingRole] = useState<TeamMember['role'] | null>(null);
   const [draftPermissions, setDraftPermissions] = useState<string[]>([]);
   const [isSavingRolePermissions, setIsSavingRolePermissions] = useState(false);
+
+  const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
+  const [memberFirstName, setMemberFirstName] = useState('');
+  const [memberLastName, setMemberLastName] = useState('');
+  const [memberPhone, setMemberPhone] = useState('');
+  const [memberRole, setMemberRole] = useState<TeamMember['role']>('driver');
+  const [isSavingMember, setIsSavingMember] = useState(false);
+  const [memberModalError, setMemberModalError] = useState('');
   const supabase = createBrowserSupabaseClient();
 
   const loadMembers = async (showLoading = false) => {
@@ -423,6 +439,73 @@ export default function TeamsPanel({
     );
   };
 
+  const openEditMemberModal = (member: TeamMember) => {
+    setEditingMember(member);
+    setMemberFirstName(member.first_name?.trim() || '');
+    setMemberLastName(member.last_name?.trim() || '');
+    setMemberPhone(member.phone?.trim() || '');
+    setMemberRole(member.role);
+    setMemberModalError('');
+  };
+
+  const closeEditMemberModal = () => {
+    if (isSavingMember) return;
+    setEditingMember(null);
+    setMemberModalError('');
+  };
+
+  const handleSaveMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember || isSavingMember) return;
+
+    setIsSavingMember(true);
+    setMemberModalError('');
+    setError('');
+    setMessage('');
+
+    try {
+      const result = await updateTeamMember({
+        organizationId,
+        userId: editingMember.user_id || null,
+        email: editingMember.email,
+        firstName: memberFirstName,
+        lastName: memberLastName,
+        phone: memberPhone,
+        role: memberRole,
+        locale,
+      });
+
+      if (!result.success) {
+        setMemberModalError(result.error || (isEs ? 'No se pudo actualizar el miembro.' : 'Failed to update member.'));
+        return;
+      }
+
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.email === editingMember.email
+            ? {
+                ...m,
+                first_name: result.member?.first_name ?? memberFirstName.trim(),
+                last_name: result.member?.last_name ?? memberLastName.trim(),
+                phone: result.member?.phone ?? (memberPhone.trim() || null),
+                role: (result.member?.role as TeamMember['role']) || memberRole,
+              }
+            : m
+        )
+      );
+      setMessage(
+        isEs
+          ? `Miembro ${editingMember.email} actualizado.`
+          : `Updated ${editingMember.email}.`
+      );
+      setEditingMember(null);
+    } catch (err) {
+      setMemberModalError((err as Error).message || (isEs ? 'No se pudo actualizar el miembro.' : 'Failed to update member.'));
+    } finally {
+      setIsSavingMember(false);
+    }
+  };
+
   const handleSaveRolePermissions = async () => {
     if (!editingRole) return;
 
@@ -600,66 +683,97 @@ export default function TeamsPanel({
         id="tabpanel-members"
         role="tabpanel"
         aria-labelledby="tab-members"
-        className={activeTab === 'members' ? 'block' : 'hidden'}
+        className={activeTab === 'members' ? 'block pt-4' : 'hidden'}
       >
         {canViewTeamTables ? (
-          <div className="space-y-3">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              {isEs ? 'Miembros Actuales' : 'Current Members'} ({acceptedMembers.length})
-            </p>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                {isEs ? 'Miembros Actuales' : 'Current Members'} ({acceptedMembers.length})
+              </p>
+            </div>
+
+            {message && activeTab === 'members' && (
+              <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
+                {message}
+              </div>
+            )}
+            {error && activeTab === 'members' && (
+              <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+                {error}
+              </div>
+            )}
 
             {isLoadingMembers ? (
               <div className="border border-gray-200 bg-white rounded-xl p-8 text-center shadow-xs">
                 <p className="text-xs text-slate-500">{isEs ? 'Cargando miembros...' : 'Loading members...'}</p>
               </div>
             ) : (
-              <div className="border border-gray-200 bg-white rounded-xl overflow-hidden shadow-xs">
-                <table className="w-full min-w-[980px] text-sm">
+              <div className="border border-gray-200 bg-white rounded-xl overflow-x-auto shadow-xs">
+                <table className="w-full text-sm">
                   <thead className="bg-gray-50 border-b border-gray-200">
                     <tr>
-                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500">{isEs ? 'Nombre' : 'Name'}</th>
-                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500">{isEs ? 'Apellido' : 'Last Name'}</th>
-                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500">{isEs ? 'Correo' : 'Email Address'}</th>
-                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500">{isEs ? 'Telefono' : 'Phone Number'}</th>
-                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500">{isEs ? 'Permiso' : 'Permission Type'}</th>
-                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500">{isEs ? 'Ultimo acceso' : 'Last Login'}</th>
-                      <th className="text-right py-2.5 px-3 text-xs font-semibold text-slate-500">{isEs ? 'Accion' : 'Action'}</th>
+                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">{isEs ? 'Nombre' : 'Name'}</th>
+                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">{isEs ? 'Apellido' : 'Last Name'}</th>
+                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">{isEs ? 'Correo' : 'Email Address'}</th>
+                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">{isEs ? 'Teléfono' : 'Phone Number'}</th>
+                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">{isEs ? 'Permiso' : 'Permission Type'}</th>
+                      <th className="text-left py-2.5 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">{isEs ? 'Último acceso' : 'Last Login'}</th>
+                      <th className="text-right py-2.5 px-3 text-xs font-semibold text-slate-500 whitespace-nowrap">{isEs ? 'Acción' : 'Action'}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {acceptedMembers.length === 0 ? (
                       <tr className="border-t border-gray-100">
                         <td colSpan={7} className="py-6 px-3 text-sm text-slate-500 text-center">
-                          {isEs ? 'No hay miembros activos todavia.' : 'No active members yet.'}
+                          {isEs ? 'No hay miembros activos todavía.' : 'No active members yet.'}
                         </td>
                       </tr>
                     ) : (
                       acceptedMembers.map((member) => (
                         <tr key={member.email} className="border-t border-gray-100 hover:bg-slate-50/60">
-                          <td className="py-2.5 px-3 text-sm text-gray-800">{member.first_name?.trim() || '—'}</td>
-                          <td className="py-2.5 px-3 text-sm text-gray-800">{member.last_name?.trim() || '—'}</td>
-                          <td className="py-2.5 px-3 text-sm text-gray-800">{member.email}</td>
-                          <td className="py-2.5 px-3 text-sm text-gray-800">{member.phone?.trim() || '—'}</td>
-                          <td className="py-2.5 px-3 text-sm text-gray-800">
+                          <td className="py-2.5 px-3 text-sm text-gray-800 whitespace-nowrap">{member.first_name?.trim() || '—'}</td>
+                          <td className="py-2.5 px-3 text-sm text-gray-800 whitespace-nowrap">{member.last_name?.trim() || '—'}</td>
+                          <td className="py-2.5 px-3 text-sm text-gray-800 whitespace-nowrap">{member.email}</td>
+                          <td className="py-2.5 px-3 text-sm text-gray-800 whitespace-nowrap">{member.phone?.trim() || '—'}</td>
+                          <td className="py-2.5 px-3 text-sm text-gray-800 whitespace-nowrap">
                             <span className={`text-xs font-bold px-2 py-1 rounded border whitespace-nowrap ${getRoleBadgeColor(member.role)}`}>
                               {getRoleLabel(member.role)}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 text-sm text-gray-800">{formatLastLogin(member.last_login_at)}</td>
-                          <td className="py-2.5 px-3 text-right">
-                            {member.role === 'owner' ? (
-                              <span className="text-xs font-semibold text-red-600">
-                                {isEs ? 'Usa Eliminar cuenta' : 'Use Delete Account'}
-                              </span>
-                            ) : (
+                          <td className="py-2.5 px-3 text-sm text-gray-800 whitespace-nowrap">{formatLastLogin(member.last_login_at)}</td>
+                          <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               <button
-                                onClick={() => handleRemoveMember(member.email)}
-                                disabled={deletingEmail === member.email}
-                                className="px-2 py-1 text-xs font-bold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded transition disabled:opacity-50 cursor-pointer"
+                                type="button"
+                                onClick={() => openEditMemberModal(member)}
+                                title={isEs ? 'Editar miembro' : 'Edit member'}
+                                aria-label={isEs ? 'Editar miembro' : 'Edit member'}
+                                className="w-8 h-8 inline-flex items-center justify-center bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 rounded-lg transition cursor-pointer"
                               >
-                                {deletingEmail === member.email ? (isEs ? 'Eliminando...' : 'Removing...') : (isEs ? 'Eliminar' : 'Remove')}
+                                <Pencil className="w-3.5 h-3.5" />
                               </button>
-                            )}
+                              {member.role === 'owner' ? (
+                                <span className="text-xs font-semibold text-red-600 ml-1">
+                                  {isEs ? 'Usa Eliminar cuenta' : 'Use Delete Account'}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveMember(member.email)}
+                                  disabled={deletingEmail === member.email}
+                                  title={isEs ? 'Eliminar miembro' : 'Remove member'}
+                                  aria-label={isEs ? 'Eliminar miembro' : 'Remove member'}
+                                  className="w-8 h-8 inline-flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg transition disabled:opacity-50 cursor-pointer"
+                                >
+                                  {deletingEmail === member.email ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -677,6 +791,111 @@ export default function TeamsPanel({
           </div>
         ) : null}
       </div>
+
+      {/* Edit Team Member Modal */}
+      {editingMember ? (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200">
+              <p className="text-sm font-bold text-slate-900">
+                {isEs ? 'Editar Miembro del Equipo' : 'Edit Team Member'}
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">{editingMember.email}</p>
+            </div>
+
+            <form onSubmit={handleSaveMember}>
+              <div className="px-5 py-4 space-y-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block font-semibold text-slate-600">
+                      {isEs ? 'Nombre' : 'First Name'}
+                    </label>
+                    <input
+                      type="text"
+                      value={memberFirstName}
+                      onChange={(e) => setMemberFirstName(e.target.value)}
+                      placeholder={isEs ? 'Ej. Carlos' : 'e.g. Carlos'}
+                      disabled={isSavingMember}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block font-semibold text-slate-600">
+                      {isEs ? 'Apellido' : 'Last Name'}
+                    </label>
+                    <input
+                      type="text"
+                      value={memberLastName}
+                      onChange={(e) => setMemberLastName(e.target.value)}
+                      placeholder={isEs ? 'Ej. Diaz' : 'e.g. Diaz'}
+                      disabled={isSavingMember}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-semibold text-slate-600">
+                    {isEs ? 'Teléfono' : 'Phone Number'}
+                  </label>
+                  <input
+                    type="tel"
+                    value={memberPhone}
+                    onChange={(e) => setMemberPhone(e.target.value)}
+                    placeholder={isEs ? 'Ej. (555) 123-4567' : 'e.g. (555) 123-4567'}
+                    disabled={isSavingMember}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-semibold text-slate-600">
+                    {isEs ? 'Tipo de Permiso' : 'Permission Type'}
+                  </label>
+                  <select
+                    value={memberRole}
+                    onChange={(e) => setMemberRole(e.target.value as TeamMember['role'])}
+                    disabled={isSavingMember || editingMember.role === 'owner'}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:bg-slate-50 disabled:text-slate-500 cursor-pointer"
+                  >
+                    <option value="owner">{isEs ? 'Admin/Propietario' : 'Admin/Owner'}</option>
+                    <option value="manager">{isEs ? 'Gerente' : 'Manager'}</option>
+                    <option value="supervisor">{isEs ? 'Supervisor' : 'Supervisor'}</option>
+                    <option value="dispatcher">{isEs ? 'Despachador' : 'Dispatcher'}</option>
+                    <option value="billing">{isEs ? 'Facturación' : 'Billing'}</option>
+                    <option value="subcontractor">{isEs ? 'Subcontratista' : 'Subcontractor'}</option>
+                    <option value="driver">{isEs ? 'Chofer / Conductor' : 'Driver'}</option>
+                  </select>
+                </div>
+
+                {memberModalError && (
+                  <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-lg">
+                    {memberModalError}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50/70 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeEditMemberModal}
+                  disabled={isSavingMember}
+                  className="px-3 py-1.5 text-xs font-semibold rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  {isEs ? 'Cancelar' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingMember}
+                  className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSavingMember ? (isEs ? 'Guardando...' : 'Saving...') : (isEs ? 'Guardar' : 'Save Changes')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
 
       {isRoleModalOpen && editingRole ? (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
