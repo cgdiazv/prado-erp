@@ -1344,7 +1344,7 @@ export default function DriverShiftPortal({
                       )}
                     </div>
 
-                    {/* Full-Width Touch Action Buttons */}
+                    {/* Primary Full-Width Button + Inline Icon Row */}
                     <div className="pt-3 border-t border-slate-100 space-y-2">
                       {!isCompleted ? (
                         !isInProgress ? (
@@ -1380,63 +1380,77 @@ export default function DriverShiftPortal({
                         </button>
                       )}
 
-                      <a
-                        href={mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition flex items-center justify-center gap-2"
-                      >
-                        <Navigation className="w-4 h-4 text-blue-600" />
-                        <span>{isEs ? 'Navegar (Google Maps)' : 'Navigate in Google Maps'}</span>
-                      </a>
-
-                      {customer?.phone && (
+                      {/* Inline Secondary Action Icons */}
+                      <div className="flex items-center gap-2">
                         <a
-                          href={`tel:${customer.phone}`}
-                          className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 transition flex items-center justify-center gap-2"
+                          href={mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={isEs ? 'Navegar (Google Maps)' : 'Navigate in Google Maps'}
+                          aria-label={isEs ? 'Navegar (Google Maps)' : 'Navigate in Google Maps'}
+                          className="flex-1 h-10 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-blue-600 border border-slate-200 transition"
                         >
-                          <Phone className="w-4 h-4" />
-                          <span>
-                            {isEs ? 'Llamar Cliente' : 'Call Customer'} ({customer.phone})
-                          </span>
+                          <Navigation className="w-4 h-4" />
                         </a>
-                      )}
 
-                      {!isInProgress && !isCompleted && (
-                        <button
-                          type="button"
-                          onClick={() => setCompletingJob(job)}
-                          disabled={isUpdating}
-                          className="w-full py-2 px-4 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                          <span>{isEs ? 'Marcar como Completado' : 'Mark Completed'}</span>
-                        </button>
-                      )}
+                        {customer?.phone ? (
+                          <a
+                            href={`tel:${customer.phone}`}
+                            title={`${isEs ? 'Llamar Cliente' : 'Call Customer'} (${customer.phone})`}
+                            aria-label={`${isEs ? 'Llamar Cliente' : 'Call Customer'} (${customer.phone})`}
+                            className="flex-1 h-10 inline-flex items-center justify-center rounded-lg bg-white hover:bg-emerald-50 text-emerald-600 border border-emerald-200 transition"
+                          >
+                            <Phone className="w-4 h-4" />
+                          </a>
+                        ) : (
+                          <span
+                            title={isEs ? 'Sin teléfono registrado' : 'No phone on file'}
+                            aria-label={isEs ? 'Sin teléfono registrado' : 'No phone on file'}
+                            className="flex-1 h-10 inline-flex items-center justify-center rounded-lg bg-slate-50 text-slate-300 border border-slate-200 cursor-not-allowed"
+                          >
+                            <Phone className="w-4 h-4" />
+                          </span>
+                        )}
 
-                      {isInProgress && !isCompleted && (
-                        <button
-                          type="button"
-                          onClick={() => handleJobStatusChange(job.id, 'scheduled')}
-                          disabled={isUpdating}
-                          className="w-full py-2 px-4 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>{isEs ? 'Volver a Programado' : 'Reset to Scheduled'}</span>
-                        </button>
-                      )}
+                        {!isInProgress && !isCompleted && (
+                          <button
+                            type="button"
+                            onClick={() => setCompletingJob(job)}
+                            disabled={isUpdating}
+                            title={isEs ? 'Marcar como Completado' : 'Mark Completed'}
+                            aria-label={isEs ? 'Marcar como Completado' : 'Mark Completed'}
+                            className="flex-1 h-10 inline-flex items-center justify-center rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </button>
+                        )}
 
-                      {canManageDrivers && !isCompleted && (
-                        <button
-                          type="button"
-                          onClick={() => handleUnassignJob(job.id)}
-                          disabled={isUpdating}
-                          className="w-full py-2 px-4 rounded-lg text-xs font-medium bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                        >
-                          <UserMinus className="w-3.5 h-3.5" />
-                          <span>{isEs ? 'Desasignar Conductor' : 'Unassign Driver'}</span>
-                        </button>
-                      )}
+                        {isInProgress && !isCompleted && (
+                          <button
+                            type="button"
+                            onClick={() => handleJobStatusChange(job.id, 'scheduled')}
+                            disabled={isUpdating}
+                            title={isEs ? 'Volver a Programado' : 'Reset to Scheduled'}
+                            aria-label={isEs ? 'Volver a Programado' : 'Reset to Scheduled'}
+                            className="flex-1 h-10 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition cursor-pointer disabled:opacity-50"
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                          </button>
+                        )}
+
+                        {canManageDrivers && !isCompleted && (
+                          <button
+                            type="button"
+                            onClick={() => handleUnassignJob(job.id)}
+                            disabled={isUpdating}
+                            title={isEs ? 'Desasignar Conductor' : 'Unassign Driver'}
+                            aria-label={isEs ? 'Desasignar Conductor' : 'Unassign Driver'}
+                            className="flex-1 h-10 inline-flex items-center justify-center rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 transition cursor-pointer disabled:opacity-50"
+                          >
+                            <UserMinus className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
