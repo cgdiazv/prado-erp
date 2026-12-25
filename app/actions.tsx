@@ -682,7 +682,8 @@ export async function assignVehicleToDriverJobs(truckId: string | null, driverKe
 export async function updateJobStatusByDriver(
   jobId: string,
   status: 'scheduled' | 'dispatched' | 'in_progress' | 'completed',
-  driverKey?: string | null
+  driverKey?: string | null,
+  vehicleId?: string | null
 ) {
   if (!jobId) return { error: 'Missing Job ID' };
 
@@ -759,31 +760,47 @@ export async function updateJobStatusByDriver(
       }
     }
 
+    // Resolve the target driver for stamping and shift auto-start
+    const drivers = await getAssignableDrivers(org.id);
+    let targetDriver =
+      drivers.find((d) => d.userId === user.id || d.email === selfDriver.email) || {
+        key: selfDriver.key,
+        userId: selfDriver.userId,
+        email: selfDriver.email,
+        name: selfDriver.name,
+        role: normalizedRole || 'driver',
+        phone: null,
+        status: 'accepted' as const,
+      };
+
+    if (canManageAnyJob && driverKey && driverKey.trim()) {
+      const matched = drivers.find(
+        (d) =>
+          d.key === driverKey.trim() ||
+          d.userId === driverKey.trim() ||
+          d.email === normalizeDriverEmail(driverKey)
+      );
+      if (matched) targetDriver = matched;
+    }
+
+    // If starting a job while Off Duty, require a selected/assigned vehicle before starting the job & shift
+    let needsAutoStartShift = false;
+    let autoStartVehicleId: string | null = null;
+    if (dbStatus === 'dispatched') {
+      const currentShifts = await loadDriverShiftStates(org.id);
+      const existingShift = currentShifts[targetDriver.key];
+      if (!existingShift?.isActive) {
+        autoStartVehicleId = (vehicleId || '').trim() || jobRow.truck_id || null;
+        if (!autoStartVehicleId) {
+          return { error: 'Please select a vehicle before starting a job.' };
+        }
+        needsAutoStartShift = true;
+      }
+    }
+
     // If this was a pre-assigned vehicle job with no driver yet, record the driver once started/completed
     if (!hasAssignedDriver && isStartedOrDone) {
-      const drivers = await getAssignableDrivers(org.id);
-      let driverToStamp =
-        drivers.find((d) => d.userId === user.id || d.email === selfDriver.email) || {
-          key: selfDriver.key,
-          userId: selfDriver.userId,
-          email: selfDriver.email,
-          name: selfDriver.name,
-          role: normalizedRole || 'driver',
-          phone: null,
-          status: 'accepted' as const,
-        };
-
-      if (canManageAnyJob && driverKey && driverKey.trim()) {
-        const matched = drivers.find(
-          (d) =>
-            d.key === driverKey.trim() ||
-            d.userId === driverKey.trim() ||
-            d.email === normalizeDriverEmail(driverKey)
-        );
-        if (matched) driverToStamp = matched;
-      }
-
-      await saveJobDriverAssignment(org.id, jobId, driverToStamp, user.id, user.email);
+      await saveJobDriverAssignment(org.id, jobId, targetDriver, user.id, user.email);
     }
 
     const { error } = await admin
@@ -795,6 +812,57 @@ export async function updateJobStatusByDriver(
       .eq('id', jobId);
 
     if (error) return { error: error.message };
+
+    // Auto-start the driver's shift if they start a job while still Off Duty
+    let autoStartedShift = null;
+    let updatedLocks = null;
+    if (needsAutoStartShift && autoStartVehicleId) {
+      try {
+        const currentShifts = await loadDriverShiftStates(org.id);
+        const { data: orgTrucks } = await admin
+          .from('trucks')
+          .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+          .eq('organization_id', org.id)
+          .eq('is_active', true);
+        const locks = computeVehicleLocks((orgTrucks || []) as any, currentShifts);
+        const lock = locks[autoStartVehicleId];
+        if (!lock || isLockOwnedByDriver(lock, targetDriver) || canManageAnyJob) {
+          await releaseDriverVehicles(org.id, targetDriver, autoStartVehicleId);
+          await admin
+            .from('trucks')
+            .update({
+              assigned_driver_id: targetDriver.userId || null,
+              driver_name: targetDriver.name || null,
+              driver_email: targetDriver.email || null,
+            } as any)
+            .eq('id', autoStartVehicleId)
+            .eq('organization_id', org.id);
+        }
+
+        const shiftResult = await saveDriverShiftAction(
+          org.id,
+          targetDriver,
+          'start',
+          user.id,
+          user.email,
+          autoStartVehicleId
+        );
+        if (shiftResult.success && shiftResult.shift) {
+          autoStartedShift = shiftResult.shift;
+          const [{ data: refreshedTrucks }, refreshedShifts] = await Promise.all([
+            admin
+              .from('trucks')
+              .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+              .eq('organization_id', org.id)
+              .eq('is_active', true),
+            loadDriverShiftStates(org.id),
+          ]);
+          updatedLocks = computeVehicleLocks((refreshedTrucks || []) as any, refreshedShifts);
+        }
+      } catch (autoShiftErr) {
+        console.warn('[updateJobStatusByDriver] Auto-start shift warning:', autoShiftErr);
+      }
+    }
 
     if (isStartedOrDone) {
       const propRaw = Array.isArray((jobRow as any)?.properties)
@@ -829,7 +897,12 @@ export async function updateJobStatusByDriver(
     revalidatePath('/[lng]/dashboard/schedule', 'page');
     revalidatePath('/dashboard/customers/[id]', 'page');
     revalidatePath('/[lng]/dashboard/customers/[id]', 'page');
-    return { success: true, status: dbStatus };
+    return {
+      success: true,
+      status: dbStatus,
+      ...(autoStartedShift ? { shift: autoStartedShift } : {}),
+      ...(updatedLocks ? { vehicleLocks: updatedLocks } : {}),
+    };
   } catch (err: unknown) {
     return { error: (err as Error)?.message || 'Failed to update job status.' };
   }
@@ -986,6 +1059,10 @@ export async function setDriverShiftState(
     }
 
     const normalizedVehicleId = (vehicleId || '').trim() || null;
+
+    if (action === 'start' && !normalizedVehicleId) {
+      return { error: 'Please select a vehicle before starting your shift.' };
+    }
 
     if (action === 'start' && normalizedVehicleId) {
       const currentLocks = computeVehicleLocks(orgTrucks as any, shiftStates);
@@ -1267,12 +1344,28 @@ export async function completeJob(
     return { error: 'No organizational profile found.' };
   }
 
+  const adminClient = createAdminClient();
+
+  // Verify the job belongs to this organization
+  const { data: orgCustomers } = await adminClient
+    .from('customers')
+    .select('id')
+    .eq('organization_id', org.id);
+  const orgCustomerIds = (orgCustomers || []).map((c) => c.id);
+  const { data: orgProperties } = orgCustomerIds.length > 0
+    ? await adminClient.from('properties').select('id').in('customer_id', orgCustomerIds)
+    : { data: [] };
+  const orgPropertyIds = (orgProperties || []).map((p) => p.id);
+
   // 1. Fetch job details AND include nested customer profile information for email delivery
-  const { data: job, error: fetchError } = await supabase
-    .from('jobs')
-    .select('*, properties(customer_id, street_address, customers(id, first_name, last_name, email, company_name, autopay_enabled, stripe_payment_customer_id, stripe_default_payment_method_id))')
-    .eq('id', jobId)
-    .single();
+  const { data: job, error: fetchError } = orgPropertyIds.length > 0
+    ? await adminClient
+        .from('jobs')
+        .select('*, properties(customer_id, street_address, customers(id, first_name, last_name, email, company_name, autopay_enabled, stripe_payment_customer_id, stripe_default_payment_method_id))')
+        .eq('id', jobId)
+        .in('property_id', orgPropertyIds)
+        .single()
+    : { data: null, error: { message: 'Job not found' } as any };
 
   if (fetchError || !job) {
     return { error: fetchError?.message || 'Job not found' };
@@ -1292,7 +1385,7 @@ export async function completeJob(
     completedAt = parsedCompletionDate.toISOString();
   }
 
-  // 2. Update the job status to 'completed' with optional photos and notes
+  // 2. Update the job status to 'completed' with optional photos and notes (via adminClient so driver-role users don't hit RLS update blocks)
   const updatePayload: Record<string, any> = {
     status: 'completed',
     completed_at: completedAt,
@@ -1304,14 +1397,14 @@ export async function completeJob(
     updatePayload.completion_notes = completionData.notes;
   }
 
-  const { error: updateError } = await supabase
+  const { error: updateError } = await adminClient
     .from('jobs')
     .update(updatePayload)
     .eq('id', jobId);
 
   if (updateError) {
     // Keep completion status and date when optional photo or notes columns are unavailable.
-    const { error: retryError } = await supabase
+    const { error: retryError } = await adminClient
       .from('jobs')
       .update({
         status: 'completed',
@@ -1329,6 +1422,31 @@ export async function completeJob(
       };
     }
     console.warn('Job completion photos or notes were not saved:', updateError.message);
+  }
+
+  // If this was a pre-assigned vehicle job with no driver recorded yet, stamp the completing user so it remains in their Done tab
+  if (user) {
+    try {
+      const [enrichedJob] = await enrichJobsWithDriverAssignments(org.id, [job]);
+      if (enrichedJob && !enrichedJob.assigned_driver_id && !enrichedJob.assigned_driver_email) {
+        const assignable = await getAssignableDrivers(org.id);
+        const matched =
+          assignable.find(
+            (d) => d.userId === user.id || d.email === normalizeDriverEmail(user.email)
+          ) || {
+            key: getDriverKey(user.id, user.email),
+            userId: user.id,
+            email: normalizeDriverEmail(user.email),
+            name: (user.user_metadata as any)?.full_name || user.email || 'Driver',
+            role: 'driver',
+            phone: null,
+            status: 'accepted' as const,
+          };
+        await saveJobDriverAssignment(org.id, jobId, matched, user.id, user.email);
+      }
+    } catch {
+      // Non-blocking
+    }
   }
 
   // 2a. Sync uploaded job completion photos into Customer's Job Photos folder
@@ -1786,7 +1904,11 @@ export async function completeJob(
   revalidatePath('/');
   revalidatePath('/dashboard');
   revalidatePath('/dashboard/schedule');
+  revalidatePath('/[lng]/dashboard/schedule', 'page');
   revalidatePath('/dashboard/routing');
+  revalidatePath('/[lng]/dashboard/routing', 'page');
+  revalidatePath('/dashboard/driver-shift');
+  revalidatePath('/[lng]/dashboard/driver-shift', 'page');
   revalidatePath('/dashboard/print-reports');
   revalidatePath('/dashboard/customers/[id]', 'page');
   revalidatePath('/[lng]/dashboard/customers/[id]', 'page');

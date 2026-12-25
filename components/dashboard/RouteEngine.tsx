@@ -259,6 +259,25 @@ function buildOptimizedState(routeState: RouteState, jobMap: Map<string, Job>) {
   } satisfies RouteState;
 }
 
+function buildInitialJobDriverMap(jobs: Job[], drivers: DriverOption[]): Record<string, string> {
+  const initialMap: Record<string, string> = {};
+  jobs.forEach((job) => {
+    const matched = drivers.find(
+      (d) =>
+        (d.id && job.assigned_driver_id && d.id === job.assigned_driver_id) ||
+        (d.email &&
+          job.assigned_driver_email &&
+          d.email.toLowerCase() === job.assigned_driver_email.toLowerCase())
+    );
+    if (matched) {
+      initialMap[job.id] = matched.id || matched.email;
+    } else if (job.assigned_driver_id || job.assigned_driver_email) {
+      initialMap[job.id] = job.assigned_driver_id || job.assigned_driver_email || '';
+    }
+  });
+  return initialMap;
+}
+
 export default function RouteEngine({
   orgId,
   jobs,
@@ -307,7 +326,9 @@ export default function RouteEngine({
 
   const [routeState, setRouteState] = useState<RouteState>(() => buildBaseRouteState(routeJobs, routeTrucks));
   const [vehicleDrivers, setVehicleDrivers] = useState<Record<string, DriverOption>>({});
-  const [jobDriverKeys, setJobDriverKeys] = useState<Record<string, string>>({});
+  const [jobDriverKeys, setJobDriverKeys] = useState<Record<string, string>>(() =>
+    buildInitialJobDriverMap(routeJobs, drivers)
+  );
   const [syncingDriverJobId, setSyncingDriverJobId] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const [syncingJobId, setSyncingJobId] = useState<string | null>(null);
@@ -384,22 +405,7 @@ export default function RouteEngine({
   }, [routeTrucks, drivers]);
 
   useEffect(() => {
-    const initialMap: Record<string, string> = {};
-    routeJobs.forEach((job) => {
-      const matched = drivers.find(
-        (d) =>
-          (d.id && job.assigned_driver_id && d.id === job.assigned_driver_id) ||
-          (d.email &&
-            job.assigned_driver_email &&
-            d.email.toLowerCase() === job.assigned_driver_email.toLowerCase())
-      );
-      if (matched) {
-        initialMap[job.id] = matched.id || matched.email;
-      } else if (job.assigned_driver_id || job.assigned_driver_email) {
-        initialMap[job.id] = job.assigned_driver_id || job.assigned_driver_email || '';
-      }
-    });
-    setJobDriverKeys(initialMap);
+    setJobDriverKeys(buildInitialJobDriverMap(routeJobs, drivers));
   }, [routeJobs, drivers]);
 
   const handleAssignJobDriver = async (jobId: string, driverKey: string) => {
@@ -593,11 +599,22 @@ export default function RouteEngine({
     await assignJobToTruck(jobId, bestTruck);
   };
 
+  const unassignJobCompletely = async (jobId: string) => {
+    const isOnTruck = Object.values(routeState.truckRoutes).some((ids) => ids.includes(jobId));
+    const hasDriver = Boolean(jobDriverKeys[jobId]);
+    if (isOnTruck) {
+      await assignJobToTruck(jobId, null);
+    }
+    if (hasDriver) {
+      await handleAssignJobDriver(jobId, '');
+    }
+  };
+
   const autoAssignAllUnassigned = async () => {
-    if (routeTrucks.length === 0 || routeState.unassignedIds.length === 0) return;
+    if (routeTrucks.length === 0 || trueUnassignedIds.length === 0) return;
     setOptimizing(true);
     let nextState: RouteState = { ...routeState };
-    for (const jobId of routeState.unassignedIds) {
+    for (const jobId of trueUnassignedIds) {
       const job = jobMap.get(jobId);
       if (!job) continue;
       const bestTruck = chooseTruckForJob(job, nextState);
@@ -639,25 +656,56 @@ export default function RouteEngine({
 
   const overloadedTrucks = routeTrucks.filter((truck) => (routeState.truckRoutes[truck.id] || []).length > maxStopsPerTruck);
   const missingGeoCount = routeJobs.filter((job) => !hasCoordinates(job)).length;
-  const assignedJobRows = useMemo(
-    () =>
-      routeTrucks.flatMap((truck) => {
-        const assignedJobIds = routeState.truckRoutes[truck.id] || [];
-        return assignedJobIds
-          .map((jobId, index) => {
-            const job = jobMap.get(jobId);
-            if (!job) return null;
-            return {
-              job,
-              truck,
-              index,
-              totalStops: assignedJobIds.length,
-            };
-          })
-          .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-      }),
-    [routeTrucks, routeState.truckRoutes, jobMap]
+
+  // A job is only "Unassigned" when it has NEITHER a vehicle NOR a driver assigned
+  const trueUnassignedIds = useMemo(
+    () => routeState.unassignedIds.filter((jobId) => !jobDriverKeys[jobId]),
+    [routeState.unassignedIds, jobDriverKeys]
   );
+
+  // Jobs assigned directly to a driver without a vehicle yet
+  const driverOnlyAssignedIds = useMemo(
+    () => routeState.unassignedIds.filter((jobId) => Boolean(jobDriverKeys[jobId])),
+    [routeState.unassignedIds, jobDriverKeys]
+  );
+
+  const assignedJobRows = useMemo(() => {
+    const vehicleRows: Array<{
+      job: Job;
+      truck: Truck | null;
+      index: number | null;
+      totalStops: number;
+    }> = routeTrucks.flatMap((truck) => {
+      const assignedJobIds = routeState.truckRoutes[truck.id] || [];
+      return assignedJobIds
+        .map((jobId, index) => {
+          const job = jobMap.get(jobId);
+          if (!job) return null;
+          return {
+            job,
+            truck,
+            index,
+            totalStops: assignedJobIds.length,
+          };
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+    });
+
+    const driverOnlyRows = driverOnlyAssignedIds
+      .map((jobId) => {
+        const job = jobMap.get(jobId);
+        if (!job) return null;
+        return {
+          job,
+          truck: null as Truck | null,
+          index: null as number | null,
+          totalStops: 0,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+    return [...vehicleRows, ...driverOnlyRows];
+  }, [routeTrucks, routeState.truckRoutes, driverOnlyAssignedIds, jobMap]);
 
   const tabs: Array<{
     id: TabType;
@@ -673,7 +721,7 @@ export default function RouteEngine({
     {
       id: 'unassigned',
       label: translations.dashboard.unassignedJobs || (isEs ? 'Trabajos sin asignar' : 'Unassigned Jobs'),
-      count: routeState.unassignedIds.length,
+      count: trueUnassignedIds.length,
       hasWarning: missingGeoCount > 0,
       warningTitle: `${missingGeoCount} ${translations.dashboard.routeMissingGeo}`,
     },
@@ -800,15 +848,15 @@ export default function RouteEngine({
                   {translations.dashboard.unassignedJobs}
                 </h2>
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-                  routeState.unassignedIds.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+                  trueUnassignedIds.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
                 }`}>
-                  {routeState.unassignedIds.length}
+                  {trueUnassignedIds.length}
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 {isEs
-                  ? 'Trabajos listos para asignación a vehículos de flota.'
-                  : 'Jobs awaiting assignment to fleet vehicles.'}
+                  ? 'Trabajos listos para asignación a vehículos o conductores.'
+                  : 'Jobs awaiting assignment to a vehicle or driver.'}
               </p>
             </div>
 
@@ -849,7 +897,7 @@ export default function RouteEngine({
                 </button>
               </div>
 
-              {routeState.unassignedIds.length > 0 && routeTrucks.length > 0 && (
+              {trueUnassignedIds.length > 0 && routeTrucks.length > 0 && (
                 <button
                   type="button"
                   onClick={autoAssignAllUnassigned}
@@ -880,10 +928,10 @@ export default function RouteEngine({
           )}
 
           {/* Unassigned Jobs Grid or Table */}
-          {routeState.unassignedIds.length > 0 ? (
+          {trueUnassignedIds.length > 0 ? (
             unassignedViewMode === 'grid' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {routeState.unassignedIds.map((jobId) => {
+                {trueUnassignedIds.map((jobId) => {
                   const job = jobMap.get(jobId);
                   if (!job) return null;
                   const customerLabel = getCustomerLabel(job);
@@ -1005,7 +1053,7 @@ export default function RouteEngine({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white text-xs">
-                    {routeState.unassignedIds.map((jobId) => {
+                    {trueUnassignedIds.map((jobId) => {
                       const job = jobMap.get(jobId);
                       if (!job) return null;
                       const customerLabel = getCustomerLabel(job);
@@ -1365,7 +1413,7 @@ export default function RouteEngine({
                                         <button
                                           type="button"
                                           onClick={() => {
-                                            void assignJobToTruck(job.id, null);
+                                            void unassignJobCompletely(job.id);
                                           }}
                                           title={removeLabel}
                                           className="text-[10px] font-semibold uppercase tracking-wider rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer"
@@ -1435,6 +1483,104 @@ export default function RouteEngine({
                   </div>
                 );
               })}
+
+              {/* Driver-only assigned jobs card (no vehicle selected yet) */}
+              {driverOnlyAssignedIds.length > 0 && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/30">
+                  <div className="p-3.5 flex items-center justify-between gap-2 border-b border-emerald-200/70">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-900 truncate">
+                        {isEs ? 'Asignados a Conductor (Sin Vehículo)' : 'Assigned to Driver (No Vehicle Yet)'}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {isEs
+                          ? 'El conductor puede seleccionar un vehículo al iniciar su turno, o puedes asignarlo aquí.'
+                          : 'The driver can select a vehicle on clock-in, or assign one here.'}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider rounded-md px-2 py-0.5 bg-emerald-100 text-emerald-800 shrink-0">
+                      {driverOnlyAssignedIds.length} {translations.dashboard.routeStops}
+                    </span>
+                  </div>
+
+                  <div className="p-3 space-y-2.5">
+                    {driverOnlyAssignedIds.map((jobId) => {
+                      const job = jobMap.get(jobId);
+                      if (!job) return null;
+                      const customerLabel = getCustomerLabel(job);
+
+                      return (
+                        <div
+                          key={job.id}
+                          className={`rounded-lg border border-slate-200 bg-white p-3 shadow-2xs transition hover:border-slate-300 ${
+                            syncingJobId === job.id || syncingDriverJobId === job.id ? 'ring-2 ring-emerald-300' : ''
+                          }`}
+                        >
+                          <div className="w-full space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-900 truncate">
+                                {job.job_type}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => void unassignJobCompletely(job.id)}
+                                title={removeLabel}
+                                className="text-[10px] font-semibold uppercase tracking-wider rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer shrink-0"
+                              >
+                                {removeLabel}
+                              </button>
+                            </div>
+                            <p className="text-[11px] text-slate-500 truncate">{job.properties?.street_address || '—'}</p>
+                            {customerLabel && (
+                              <p className="text-[10px] text-slate-400 truncate">{customerLabel}</p>
+                            )}
+
+                            <div className="pt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100">
+                              <span>{isEs ? 'Conductor:' : 'Driver:'}</span>
+                              <select
+                                value={jobDriverKeys[job.id] || ''}
+                                disabled={syncingDriverJobId === job.id}
+                                onChange={(e) => void handleAssignJobDriver(job.id, e.target.value)}
+                                className="text-[11px] font-medium rounded border border-slate-200 bg-white px-1.5 py-0.5 text-slate-700 outline-none hover:border-emerald-400 max-w-[160px] cursor-pointer disabled:opacity-50"
+                              >
+                                <option value="">{isEs ? '-- Sin conductor --' : '-- Unassigned --'}</option>
+                                {drivers.map((driver) => {
+                                  const driverKey = driver.id || driver.email;
+                                  return (
+                                    <option key={driverKey} value={driverKey}>
+                                      {driver.name}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </div>
+
+                            {routeTrucks.length > 0 && (
+                              <div className="pt-1.5 flex items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100">
+                                <span>{isEs ? 'Vehículo:' : 'Vehicle:'}</span>
+                                <select
+                                  value=""
+                                  onChange={(e) => {
+                                    if (e.target.value) void assignJobToTruck(job.id, e.target.value);
+                                  }}
+                                  className="text-[11px] font-medium rounded border border-slate-200 bg-white px-1.5 py-0.5 text-slate-700 outline-none hover:border-emerald-400 max-w-[160px] cursor-pointer"
+                                >
+                                  <option value="">{isEs ? '-- Asignar vehículo --' : '-- Assign vehicle --'}</option>
+                                  {routeTrucks.map((t) => (
+                                    <option key={t.id} value={t.id}>
+                                      {t.name}{t.plate_number ? ` (${t.plate_number})` : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : assignedJobRows.length > 0 ? (
             /* Assigned Jobs Table View */
@@ -1467,9 +1613,18 @@ export default function RouteEngine({
                         }`}
                       >
                         <td className="py-3 px-4">
-                          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-black text-white">
-                            {index + 1}
-                          </span>
+                          {truck && index !== null ? (
+                            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-black text-white">
+                              {index + 1}
+                            </span>
+                          ) : (
+                            <span
+                              title={isEs ? 'Sin vehículo asignado' : 'No vehicle assigned yet'}
+                              className="inline-flex items-center justify-center rounded-md bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500"
+                            >
+                              —
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 px-4 font-semibold text-slate-900">
                           <div className="flex items-center gap-2">
@@ -1487,12 +1642,13 @@ export default function RouteEngine({
                           {formatScheduledDateLabel(job.scheduled_date, isEs)}
                         </td>
                         <td className="py-3 px-4">
-                          {routeTrucks.length > 1 ? (
+                          {routeTrucks.length > 0 ? (
                             <select
-                              value={truck.id}
-                              onChange={(e) => void assignJobToTruck(job.id, e.target.value)}
+                              value={truck?.id || ''}
+                              onChange={(e) => void assignJobToTruck(job.id, e.target.value || null)}
                               className="w-full max-w-[190px] text-xs font-semibold rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-700 hover:border-emerald-500 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none transition cursor-pointer"
                             >
+                              <option value="">{isEs ? '-- Sin vehículo --' : '-- No vehicle --'}</option>
                               {routeTrucks.map((t) => (
                                 <option key={t.id} value={t.id}>
                                   {t.name}{t.plate_number ? ` (${t.plate_number})` : ''}
@@ -1500,9 +1656,7 @@ export default function RouteEngine({
                               ))}
                             </select>
                           ) : (
-                            <span className="font-semibold text-slate-800">
-                              {truck.name}{truck.plate_number ? ` (${truck.plate_number})` : ''}
-                            </span>
+                            <span className="text-slate-400">—</span>
                           )}
                         </td>
                         {drivers.length > 0 && (
@@ -1527,31 +1681,35 @@ export default function RouteEngine({
                         )}
                         <td className="py-3 px-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-1">
+                            {truck && index !== null && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={index === 0}
+                                  onClick={() => void moveStopInRoute(truck.id, index, index - 1)}
+                                  title={isEs ? 'Mover arriba' : 'Move up'}
+                                  className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-20 disabled:hover:bg-transparent cursor-pointer"
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
+                                    <path fillRule="evenodd" d="M10 17a.75.75 0 0 1-.75-.75V5.612L5.29 9.77a.75.75 0 0 1-1.08-1.04l5.25-5.5a.75.75 0 0 1 1.08 0l5.25 5.5a.75.75 0 1 1-1.08 1.04l-3.96-4.158V16.25A.75.75 0 0 1 10 17Z" clipRule="evenodd" />
+                                  </svg>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={index === totalStops - 1}
+                                  onClick={() => void moveStopInRoute(truck.id, index, index + 1)}
+                                  title={isEs ? 'Mover abajo' : 'Move down'}
+                                  className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-20 disabled:hover:bg-transparent cursor-pointer"
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
+                                    <path fillRule="evenodd" d="M10 3a.75.75 0 0 1 .75.75v10.638l3.96-4.158a.75.75 0 1 1 1.08 1.04l-5.25 5.5a.75.75 0 0 1-1.08 0l-5.25-5.5a.75.75 0 1 1 1.08-1.04l3.96 4.158V3.75A.75.75 0 0 1 10 3Z" clipRule="evenodd" />
+                                  </svg>
+                                </button>
+                              </>
+                            )}
                             <button
                               type="button"
-                              disabled={index === 0}
-                              onClick={() => void moveStopInRoute(truck.id, index, index - 1)}
-                              title={isEs ? 'Mover arriba' : 'Move up'}
-                              className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-20 disabled:hover:bg-transparent cursor-pointer"
-                            >
-                              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
-                                <path fillRule="evenodd" d="M10 17a.75.75 0 0 1-.75-.75V5.612L5.29 9.77a.75.75 0 0 1-1.08-1.04l5.25-5.5a.75.75 0 0 1 1.08 0l5.25 5.5a.75.75 0 1 1-1.08 1.04l-3.96-4.158V16.25A.75.75 0 0 1 10 17Z" clipRule="evenodd" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={index === totalStops - 1}
-                              onClick={() => void moveStopInRoute(truck.id, index, index + 1)}
-                              title={isEs ? 'Mover abajo' : 'Move down'}
-                              className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-20 disabled:hover:bg-transparent cursor-pointer"
-                            >
-                              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
-                                <path fillRule="evenodd" d="M10 3a.75.75 0 0 1 .75.75v10.638l3.96-4.158a.75.75 0 1 1 1.08 1.04l-5.25 5.5a.75.75 0 0 1-1.08 0l-5.25-5.5a.75.75 0 1 1 1.08-1.04l3.96 4.158V3.75A.75.75 0 0 1 10 3Z" clipRule="evenodd" />
-                              </svg>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void assignJobToTruck(job.id, null)}
+                              onClick={() => void unassignJobCompletely(job.id)}
                               title={removeLabel}
                               className="text-[10px] font-semibold uppercase tracking-wider rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer"
                             >

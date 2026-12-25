@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import CompleteJobModal from '@/components/dashboard/CompleteJobModal';
 import {
   assignDriverToJob,
   assignVehicleToDriverJobs,
@@ -20,13 +22,14 @@ import {
   Clock,
   LogOut,
   MapPin,
+  MoreHorizontal,
   Navigation,
   Phone,
   Play,
   Plus,
   RotateCcw,
   User,
-  X,
+  UserMinus,
 } from 'lucide-react';
 
 interface CustomerSummary {
@@ -150,6 +153,236 @@ function formatJobDisplayNotes(notes?: string | null): string | null {
   return cleaned;
 }
 
+interface DriverJobRowActionsProps {
+  job: ShiftJob;
+  mapsUrl: string;
+  customerPhone?: string | null;
+  isCompleted: boolean;
+  isInProgress: boolean;
+  isUpdating: boolean;
+  canManageDrivers: boolean;
+  isEs: boolean;
+  onStatusChange: (jobId: string, newStatus: 'scheduled' | 'dispatched' | 'completed') => void;
+  onRequestComplete: (job: ShiftJob) => void;
+  onUnassign: (jobId: string) => void;
+}
+
+function DriverJobRowActions({
+  job,
+  mapsUrl,
+  customerPhone,
+  isCompleted,
+  isInProgress,
+  isUpdating,
+  canManageDrivers,
+  isEs,
+  onStatusChange,
+  onRequestComplete,
+  onUnassign,
+}: DriverJobRowActionsProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; right: number; openUpward: boolean } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const handleToggle = () => {
+    if (isOpen) {
+      setIsOpen(false);
+      return;
+    }
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpward = spaceBelow < 180;
+    setCoords({
+      top: openUpward ? rect.top - 6 : rect.bottom + 6,
+      right: Math.max(12, window.innerWidth - rect.right),
+      openUpward,
+    });
+    setIsOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(e.target as Node) &&
+        buttonRef.current &&
+        !buttonRef.current.contains(e.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    const handleScrollOrResize = () => setIsOpen(false);
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleScrollOrResize);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleScrollOrResize);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+    };
+  }, [isOpen]);
+
+  return (
+    <div className="inline-flex items-center justify-end gap-1.5">
+      {/* Single primary icon action */}
+      {!isCompleted ? (
+        !isInProgress ? (
+          <button
+            type="button"
+            onClick={() => onStatusChange(job.id, 'dispatched')}
+            disabled={isUpdating}
+            title={isEs ? 'Iniciar trabajo' : 'Start Job'}
+            aria-label={isEs ? 'Iniciar trabajo' : 'Start Job'}
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-amber-500 hover:bg-amber-600 text-white shadow-2xs transition cursor-pointer disabled:opacity-50"
+          >
+            <Play className="w-4 h-4 fill-current" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onRequestComplete(job)}
+            disabled={isUpdating}
+            title={isEs ? 'Completar trabajo' : 'Complete Job'}
+            aria-label={isEs ? 'Completar trabajo' : 'Complete Job'}
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition cursor-pointer disabled:opacity-50"
+          >
+            <CheckCircle2 className="w-4 h-4" />
+          </button>
+        )
+      ) : (
+        <button
+          type="button"
+          onClick={() => onStatusChange(job.id, 'scheduled')}
+          disabled={isUpdating}
+          title={isEs ? 'Reabrir trabajo' : 'Reopen Job'}
+          aria-label={isEs ? 'Reabrir trabajo' : 'Reopen Job'}
+          className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 shadow-2xs transition cursor-pointer disabled:opacity-50"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+        </button>
+      )}
+
+      {/* Three-dot secondary actions menu */}
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={handleToggle}
+        disabled={isUpdating}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label={isEs ? 'Más acciones' : 'More actions'}
+        title={isEs ? 'Más acciones' : 'More actions'}
+        className={`w-8 h-8 inline-flex items-center justify-center rounded-lg border transition cursor-pointer disabled:opacity-50 ${
+          isOpen
+            ? 'bg-slate-100 text-slate-900 border-slate-300 shadow-xs'
+            : 'bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-50 border-slate-200 shadow-2xs'
+        }`}
+      >
+        <MoreHorizontal className="w-4 h-4" />
+      </button>
+
+      {isOpen && coords && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-orientation="vertical"
+            style={{
+              position: 'fixed',
+              top: coords.openUpward ? undefined : `${coords.top}px`,
+              bottom: coords.openUpward ? `${window.innerHeight - coords.top}px` : undefined,
+              right: `${coords.right}px`,
+              zIndex: 9999,
+            }}
+            className="w-48 bg-white rounded-xl shadow-xl border border-slate-200/80 p-1.5"
+          >
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              role="menuitem"
+              onClick={() => setIsOpen(false)}
+              className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-colors"
+            >
+              <Navigation className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>{isEs ? 'Navegar (Maps)' : 'Navigate'}</span>
+            </a>
+
+            {customerPhone && (
+              <a
+                href={`tel:${customerPhone}`}
+                role="menuitem"
+                onClick={() => setIsOpen(false)}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-colors"
+              >
+                <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{isEs ? 'Llamar cliente' : 'Call Customer'}</span>
+              </a>
+            )}
+
+            {!isInProgress && !isCompleted && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  onRequestComplete(job);
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{isEs ? 'Completar trabajo' : 'Complete Job'}</span>
+              </button>
+            )}
+
+            {isInProgress && !isCompleted && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  onStatusChange(job.id, 'scheduled');
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 rounded-lg transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 text-slate-500 shrink-0" />
+                <span>{isEs ? 'Volver a programado' : 'Reset to Scheduled'}</span>
+              </button>
+            )}
+
+            {canManageDrivers && !isCompleted && (
+              <>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsOpen(false);
+                    onUnassign(job.id);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                >
+                  <UserMinus className="w-4 h-4 shrink-0" />
+                  <span>{isEs ? 'Desasignar conductor' : 'Unassign Driver'}</span>
+                </button>
+              </>
+            )}
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}
+
 export default function DriverShiftPortal({
   drivers,
   vehicles,
@@ -202,6 +435,7 @@ export default function DriverShiftPortal({
   const [lastPingTime, setLastPingTime] = useState<string | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [updatingJobId, setUpdatingJobId] = useState<string | null>(null);
+  const [completingJob, setCompletingJob] = useState<ShiftJob | null>(null);
   const [assigningJobId, setAssigningJobId] = useState<string>('');
   const [isAssigning, setIsAssigning] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'completed'>('all');
@@ -347,6 +581,14 @@ export default function DriverShiftPortal({
   // Start Shift
   const handleStartShift = async () => {
     if (!activeDriver || shiftSubmitting) return;
+    if (!selectedVehicleId) {
+      alert(
+        isEs
+          ? 'Por favor selecciona un vehículo antes de iniciar tu turno.'
+          : 'Please select a vehicle before starting your shift.'
+      );
+      return;
+    }
     setShiftSubmitting(true);
     try {
       const res = await setDriverShiftState('start', activeDriver.key, selectedVehicleId || null);
@@ -500,14 +742,52 @@ export default function DriverShiftPortal({
     jobId: string,
     newStatus: 'scheduled' | 'dispatched' | 'completed'
   ) => {
+    if (newStatus === 'dispatched' && !isShiftActive && !selectedVehicleId) {
+      alert(
+        isEs
+          ? 'Por favor selecciona un vehículo antes de iniciar un trabajo.'
+          : 'Please select a vehicle before starting a job.'
+      );
+      return;
+    }
     setUpdatingJobId(jobId);
     try {
-      const res = await updateJobStatusByDriver(jobId, newStatus, activeDriver?.key);
-      if (res?.error) {
-        alert(res.error);
+      const res = await updateJobStatusByDriver(
+        jobId,
+        newStatus,
+        activeDriver?.key,
+        selectedVehicleId || null
+      );
+      if (!res || ('error' in res && res.error)) {
+        if (res && 'error' in res && res.error) alert(res.error);
         return;
       }
-      const persistedStatus = res?.status || newStatus;
+      const persistedStatus = ('status' in res && res.status) ? res.status : newStatus;
+
+      // If starting a job automatically started the driver's shift, reflect it immediately and start GPS broadcast
+      if ('shift' in res && res.shift && activeDriver) {
+        const startedShift = res.shift;
+        setShifts((prev) => ({ ...prev, [activeDriver.key]: startedShift }));
+        if (startedShift.vehicleId) {
+          setSelectedVehicleId(startedShift.vehicleId);
+        }
+        setIsGpsStreaming(true);
+        if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              sendTelematicsPing(pos.coords.latitude, pos.coords.longitude, pos.coords.speed || 0);
+            },
+            () => {
+              setGpsError(isEs ? 'Permiso de ubicación denegado' : 'Location permission denied');
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+          );
+        }
+      }
+      if ('vehicleLocks' in res && res.vehicleLocks) {
+        setVehicleLocks(res.vehicleLocks);
+      }
+
       setJobs((prev) =>
         prev.map((j) => {
           if (j.id !== jobId) return j;
@@ -613,8 +893,60 @@ export default function DriverShiftPortal({
           </p>
         </div>
 
-        {/* Shift Action Controls */}
+        {/* Shift Action Controls: Vehicle Selector + Start/End Shift */}
         <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="relative inline-flex items-center">
+            <Car className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+            <select
+              value={selectedVehicleId}
+              disabled={savingVehicle || vehicles.length === 0 || isShiftActive}
+              onChange={(e) => void handleSelectDriverVehicle(e.target.value)}
+              aria-label={isEs ? 'Seleccionar vehículo' : 'Select vehicle'}
+              title={
+                isShiftActive
+                  ? isEs
+                    ? 'Finaliza tu turno para cambiar o liberar el vehículo'
+                    : 'End shift to switch or release this vehicle'
+                  : isEs
+                  ? 'Seleccionar vehículo'
+                  : 'Select vehicle'
+              }
+              className="pl-8 pr-7 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-700 shadow-2xs cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed max-w-[230px]"
+            >
+              <option value="">
+                {vehicles.length === 0
+                  ? isEs
+                    ? 'Sin vehículos'
+                    : 'No vehicles'
+                  : savingVehicle
+                  ? isEs
+                    ? 'Guardando...'
+                    : 'Syncing...'
+                  : isEs
+                  ? 'Seleccionar vehículo...'
+                  : 'Select vehicle...'}
+              </option>
+              {vehicles.map((vehicle) => {
+                const lock = vehicleLocks[vehicle.id];
+                const lockedByOther = Boolean(lock && !matchesLockOwner(lock, activeDriver));
+                const baseLabel = `${vehicle.name}${vehicle.plate_number ? ` (${vehicle.plate_number})` : ''}`;
+                const label = lockedByOther
+                  ? `${baseLabel} — ${isEs ? 'En uso por' : 'In use by'} ${lock.driverName}`
+                  : baseLabel;
+
+                return (
+                  <option
+                    key={vehicle.id}
+                    value={vehicle.id}
+                    disabled={lockedByOther && !canManageDrivers}
+                  >
+                    {label}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
           {isShiftActive ? (
             <div className="flex items-center gap-2">
               <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 flex items-center gap-2 shadow-2xs">
@@ -637,8 +969,15 @@ export default function DriverShiftPortal({
             <button
               type="button"
               onClick={handleStartShift}
-              disabled={shiftSubmitting || !activeDriver}
-              className="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition duration-150 cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
+              disabled={shiftSubmitting || !activeDriver || !selectedVehicleId}
+              title={
+                !selectedVehicleId
+                  ? isEs
+                    ? 'Selecciona un vehículo para iniciar tu turno'
+                    : 'Select a vehicle to start your shift'
+                  : undefined
+              }
+              className="px-3.5 py-1.5 rounded-lg font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition duration-150 cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Clock className="w-3.5 h-3.5" />
               {isEs ? 'Iniciar Turno' : 'Start Shift'}
@@ -647,8 +986,8 @@ export default function DriverShiftPortal({
         </div>
       </div>
 
-      {/* Driver, Vehicle, Shift Status & Live GPS Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* Driver, Shift Status & Live GPS Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Driver Card */}
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between mb-1.5">
@@ -684,82 +1023,6 @@ export default function DriverShiftPortal({
                 <p className="text-[11px] text-slate-500 truncate">{activeDriver.email}</p>
               )}
             </div>
-          )}
-        </div>
-
-        {/* Vehicle Selector Card */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-              {isEs ? 'Vehículo' : 'Vehicle'}
-            </label>
-            <span
-              className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-[5px] border ${
-                savingVehicle
-                  ? 'text-amber-700 bg-amber-50 border-amber-200'
-                  : selectedVehicleId
-                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                  : 'text-slate-500 bg-slate-50 border-slate-200'
-              }`}
-            >
-              <Car className="w-3 h-3" />
-              {savingVehicle
-                ? isEs
-                  ? 'Guardando...'
-                  : 'Syncing...'
-                : selectedVehicleId
-                ? isShiftActive
-                  ? isEs
-                    ? 'En uso'
-                    : 'In use'
-                  : isEs
-                  ? 'Reservado'
-                  : 'Reserved'
-                : isEs
-                ? 'Disponible'
-                : 'Select one'}
-            </span>
-          </div>
-          <select
-            value={selectedVehicleId}
-            disabled={savingVehicle || vehicles.length === 0 || isShiftActive}
-            onChange={(e) => void handleSelectDriverVehicle(e.target.value)}
-            className="w-full text-sm font-semibold border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed"
-          >
-            <option value="">
-              {vehicles.length === 0
-                ? isEs
-                  ? 'No hay vehículos registrados'
-                  : 'No vehicles configured'
-                : isEs
-                ? '-- Seleccionar Vehículo --'
-                : '-- Select Vehicle --'}
-            </option>
-            {vehicles.map((vehicle) => {
-              const lock = vehicleLocks[vehicle.id];
-              const lockedByOther = Boolean(lock && !matchesLockOwner(lock, activeDriver));
-              const baseLabel = `${vehicle.name}${vehicle.plate_number ? ` (${vehicle.plate_number})` : ''}`;
-              const label = lockedByOther
-                ? `${baseLabel} — ${isEs ? 'En uso por' : 'In use by'} ${lock.driverName}`
-                : baseLabel;
-
-              return (
-                <option
-                  key={vehicle.id}
-                  value={vehicle.id}
-                  disabled={lockedByOther && !canManageDrivers}
-                >
-                  {label}
-                </option>
-              );
-            })}
-          </select>
-          {isShiftActive && (
-            <p className="text-[11px] text-amber-600 mt-1">
-              {isEs
-                ? 'Finaliza tu turno para cambiar o liberar el vehículo'
-                : 'End shift to switch or release this vehicle'}
-            </p>
           )}
         </div>
 
@@ -992,9 +1255,8 @@ export default function DriverShiftPortal({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">{isEs ? 'Trabajo' : 'Job'}</th>
+                  <th className="py-3 px-4 min-w-[260px] w-[30%]">{isEs ? 'Trabajo' : 'Job'}</th>
                   <th className="py-3 px-4">{isEs ? 'Cliente' : 'Customer'}</th>
-                  <th className="py-3 px-4 whitespace-nowrap">{isEs ? 'Teléfono' : 'Phone'}</th>
                   <th className="py-3 px-4">{isEs ? 'Dirección' : 'Address'}</th>
                   <th className="py-3 px-4 whitespace-nowrap">{isEs ? 'Fecha' : 'Scheduled'}</th>
                   <th className="py-3 px-4">{isEs ? 'Estado' : 'Status'}</th>
@@ -1035,7 +1297,7 @@ export default function DriverShiftPortal({
                           : 'hover:bg-slate-50/80'
                       }`}
                     >
-                      <td className="py-3.5 px-4 align-top">
+                      <td className="py-3.5 px-4 align-top min-w-[260px]">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-semibold text-slate-900">{job.job_type}</span>
                           {!matchesDriver(activeDriver, job) && selectedVehicleId && job.truck_id === selectedVehicleId && (
@@ -1045,7 +1307,7 @@ export default function DriverShiftPortal({
                           )}
                         </div>
                         {displayNotes && (
-                          <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2 max-w-[240px]">
+                          <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2 max-w-[360px]">
                             {displayNotes}
                           </p>
                         )}
@@ -1053,20 +1315,6 @@ export default function DriverShiftPortal({
 
                       <td className="py-3.5 px-4 align-top">
                         <div className="font-medium text-slate-800">{customerName}</div>
-                      </td>
-
-                      <td className="py-3.5 px-4 align-top whitespace-nowrap">
-                        {customer?.phone ? (
-                          <a
-                            href={`tel:${customer.phone}`}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 hover:text-emerald-800 hover:underline"
-                          >
-                            <Phone className="w-3.5 h-3.5 shrink-0" />
-                            <span>{customer.phone}</span>
-                          </a>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
                       </td>
 
                       <td className="py-3.5 px-4 align-top text-slate-600">
@@ -1099,64 +1347,19 @@ export default function DriverShiftPortal({
                       </td>
 
                       <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <a
-                            href={mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={isEs ? 'Navegar en Google Maps' : 'Navigate in Google Maps'}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition"
-                          >
-                            <Navigation className="w-3.5 h-3.5 text-blue-600" />
-                            <span className="hidden sm:inline">{isEs ? 'Navegar' : 'Navigate'}</span>
-                          </a>
-
-                          {!isCompleted ? (
-                            !isInProgress ? (
-                              <button
-                                type="button"
-                                onClick={() => handleJobStatusChange(job.id, 'dispatched')}
-                                disabled={isUpdating}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white transition cursor-pointer disabled:opacity-50"
-                              >
-                                <Play className="w-3.5 h-3.5" />
-                                {isEs ? 'Iniciar' : 'Start Job'}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleJobStatusChange(job.id, 'completed')}
-                                disabled={isUpdating}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer disabled:opacity-50"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                {isEs ? 'Completar' : 'Complete'}
-                              </button>
-                            )
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleJobStatusChange(job.id, 'scheduled')}
-                              disabled={isUpdating}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              {isEs ? 'Reabrir' : 'Reopen'}
-                            </button>
-                          )}
-
-                          {canManageDrivers && !isCompleted && (
-                            <button
-                              type="button"
-                              onClick={() => handleUnassignJob(job.id)}
-                              disabled={isUpdating}
-                              title={isEs ? 'Desasignar conductor' : 'Unassign driver'}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer disabled:opacity-40"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
+                        <DriverJobRowActions
+                          job={job}
+                          mapsUrl={mapsUrl}
+                          customerPhone={customer?.phone}
+                          isCompleted={isCompleted}
+                          isInProgress={isInProgress}
+                          isUpdating={isUpdating}
+                          canManageDrivers={canManageDrivers}
+                          isEs={isEs}
+                          onStatusChange={handleJobStatusChange}
+                          onRequestComplete={setCompletingJob}
+                          onUnassign={handleUnassignJob}
+                        />
                       </td>
                     </tr>
                   );
@@ -1166,6 +1369,38 @@ export default function DriverShiftPortal({
           </div>
         )}
       </div>
+
+      {/* Complete Job Modal (photos, technician notes, completion email & invoice) */}
+      <CompleteJobModal
+        job={completingJob}
+        isOpen={Boolean(completingJob)}
+        onClose={() => setCompletingJob(null)}
+        onSuccess={() => {
+          if (completingJob) {
+            const completedId = completingJob.id;
+            setJobs((prev) =>
+              prev.map((j) => {
+                if (j.id !== completedId) return j;
+                const hadDriver = Boolean(j.assigned_driver_id || j.assigned_driver_email);
+                return {
+                  ...j,
+                  status: 'completed',
+                  ...(!hadDriver && activeDriver
+                    ? {
+                        assigned_driver_id: activeDriver.userId,
+                        assigned_driver_email: activeDriver.email,
+                        assigned_driver_name: activeDriver.name,
+                      }
+                    : {}),
+                };
+              })
+            );
+          }
+          setCompletingJob(null);
+          router.refresh();
+        }}
+        locale={locale}
+      />
     </div>
   );
 }
