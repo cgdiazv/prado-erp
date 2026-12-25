@@ -33,12 +33,9 @@ export default async function PayoutsPage({
     redirect(`/${locale}/auth/access-pending`);
   }
 
-  const [canAccessInvoice, canAccessExpenses] = await Promise.all([
-    hasDashboardModuleAccess(org.id, role, 'invoice'),
-    hasDashboardModuleAccess(org.id, role, 'expenses'),
-  ]);
+  const canAccessPayouts = await hasDashboardModuleAccess(org.id, role, 'payouts');
 
-  if (!canAccessInvoice && !canAccessExpenses) {
+  if (!canAccessPayouts) {
     redirect(`/${locale}/dashboard`);
   }
 

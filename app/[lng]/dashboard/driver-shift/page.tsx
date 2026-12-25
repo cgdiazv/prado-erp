@@ -33,8 +33,8 @@ export default async function DriverShiftPage({
   const { organization: org, role } = await getUserOrganization(user.id);
   if (!org) redirect(`/${locale}/auth/access-pending`);
 
-  const canAccessDispatch = await hasDashboardModuleAccess(org.id, role, 'dispatch');
-  if (!canAccessDispatch) {
+  const canAccessDriverShift = await hasDashboardModuleAccess(org.id, role, 'driver_shift');
+  if (!canAccessDriverShift) {
     redirect(`/${locale}/dashboard`);
   }
 

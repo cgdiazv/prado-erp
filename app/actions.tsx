@@ -23,6 +23,7 @@ import {
   hasDashboardModuleAccess,
   isDashboardModule,
   isEditableDashboardRole,
+  persistOrganizationRolePermissions,
 } from '@/lib/dashboardRolePermissions';
 import { getUserOrganization, verifyUserOrganizationAccess } from '@/lib/organization';
 import { findAuthUserIndexByEmail, findAuthUserIndexByUserIds, normalizeAuthEmail, upsertAuthUserIndex } from '@/lib/userAuthIndex';
@@ -5642,20 +5643,16 @@ export async function saveOrganizationRolePermissions(payload: {
 
     const normalizedModules = Array.from(new Set((payload.modules || []).filter((moduleId) => isDashboardModule(moduleId))));
 
-    const { error } = await supabaseAdmin
-      .from('organization_role_permissions')
-      .upsert(
-        {
-          organization_id: payload.organizationId,
-          role: payload.role,
-          modules: normalizedModules,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'organization_id,role' }
-      );
+    const saveResult = await persistOrganizationRolePermissions({
+      organizationId: payload.organizationId,
+      role: payload.role,
+      modules: normalizedModules,
+      actorUserId: user.id,
+      actorEmail: user.email,
+    });
 
-    if (error) {
-      return { success: false, error: error.message };
+    if (!saveResult.success) {
+      return { success: false, error: saveResult.error || 'Failed to save role permissions.' };
     }
 
     const revalidateTargets = [
@@ -5669,8 +5666,14 @@ export async function saveOrganizationRolePermissions(payload: {
       `/${locale}/dashboard/schedule`,
       '/dashboard/routing',
       `/${locale}/dashboard/routing`,
+      '/dashboard/tracking',
+      `/${locale}/dashboard/tracking`,
+      '/dashboard/driver-shift',
+      `/${locale}/dashboard/driver-shift`,
       '/dashboard/invoices-ledger',
       `/${locale}/dashboard/invoices-ledger`,
+      '/dashboard/payouts',
+      `/${locale}/dashboard/payouts`,
       '/dashboard/expense-ledger',
       `/${locale}/dashboard/expense-ledger`,
       '/dashboard/settings',
@@ -5684,7 +5687,7 @@ export async function saveOrganizationRolePermissions(payload: {
     return {
       success: true,
       role: payload.role,
-      modules: normalizedModules.length > 0 ? normalizedModules : getDefaultModulesForRole(payload.role),
+      modules: normalizedModules,
       availableModules: [...DASHBOARD_MODULES],
     };
   } catch (error: unknown) {

@@ -173,8 +173,16 @@ export default function DashboardSidebar({
   const canAccessDispatch = canUseDispatchEngine(subscriptionStatus);
   const canAccessLiveTracking = canUseLiveTracking(subscriptionStatus);
   const canAccessExpenses = canUseExpenseLedger(subscriptionStatus);
-  const canShowMoneyGroup =
-    hasModuleAccess('invoice') || (canAccessExpenses && hasModuleAccess('expenses'));
+
+  const canShowDispatchRouting = canAccessDispatch && hasModuleAccess('dispatch');
+  const canShowLiveTracking = canAccessDispatch && canAccessLiveTracking && hasModuleAccess('tracking');
+  const canShowDriverShift = canAccessDispatch && hasModuleAccess('driver_shift');
+  const hasDispatchSublinks = canShowLiveTracking || canShowDriverShift;
+  const canShowDispatchSection = canShowDispatchRouting || hasDispatchSublinks;
+
+  const canShowPayouts = hasModuleAccess('payouts');
+  const canShowExpenses = canAccessExpenses && hasModuleAccess('expenses');
+  const canShowMoneyGroup = canShowPayouts || canShowExpenses;
 
   const linkStyle = (path: string) => {
     const localizedPath = `/${activeLocale}${path}`;
@@ -341,60 +349,106 @@ export default function DashboardSidebar({
             </Link>
           ) : null}
 
-          {canAccessDispatch && hasModuleAccess('dispatch') ? (
-            <div className="space-y-0.5">
-              <div
-                className={`flex items-center justify-between rounded-sm transition border-l-2 ${
-                  pathname.startsWith(`/${activeLocale}/dashboard/routing`)
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-600'
-                    : 'hover:bg-gray-50 text-gray-600 border-transparent'
-                }`}
+          {canShowDispatchSection ? (
+            !canShowDispatchRouting && !canShowLiveTracking && canShowDriverShift ? (
+              <Link
+                href={localizedHref('/dashboard/driver-shift')}
+                onClick={closeSidebar}
+                title={translations.dashboard.driverShiftPortal}
+                className={linkStyle('/dashboard/driver-shift')}
               >
-                <Link
-                  href={localizedHref('/dashboard/routing')}
-                  onClick={closeSidebar}
-                  title={translations.dashboard.dispatchRouting}
-                  className={`flex-1 flex items-center gap-2.5 px-3 py-2 text-sm font-medium hover:text-gray-900 min-w-0 ${
-                    isCollapsed ? 'md:justify-center md:px-2' : ''
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={iconStyle('/dashboard/driver-shift')}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.856 1.928a1.125 1.125 0 01-1.006 0L9.503 3.813a1.125 1.125 0 00-1.006 0L3.622 6.565c-.383.19-.622.58-.622 1.006v12.166c0 .836.88 1.38 1.628 1.006l3.856-1.928a1.125 1.125 0 011.006 0l3.856 1.928a1.125 1.125 0 001.006 0z" />
+                </svg>
+                <span className={isCollapsed ? 'md:hidden' : ''}>{translations.dashboard.driverShiftPortal}</span>
+              </Link>
+            ) : !hasDispatchSublinks && canShowDispatchRouting ? (
+              <Link
+                href={localizedHref('/dashboard/routing')}
+                onClick={closeSidebar}
+                title={translations.dashboard.dispatchRouting}
+                className={linkStyle('/dashboard/routing')}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={iconStyle('/dashboard/routing')}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.856 1.928a1.125 1.125 0 01-1.006 0L9.503 3.813a1.125 1.125 0 00-1.006 0L3.622 6.565c-.383.19-.622.58-.622 1.006v12.166c0 .836.88 1.38 1.628 1.006l3.856-1.928a1.125 1.125 0 011.006 0l3.856 1.928a1.125 1.125 0 001.006 0z" />
+                </svg>
+                <span className={isCollapsed ? 'md:hidden' : ''}>{translations.dashboard.dispatchRouting}</span>
+              </Link>
+            ) : (
+              <div className="space-y-0.5">
+                <div
+                  className={`flex items-center justify-between rounded-sm transition border-l-2 ${
+                    pathname.startsWith(`/${activeLocale}/dashboard/routing`)
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-600'
+                      : 'hover:bg-gray-50 text-gray-600 border-transparent'
                   }`}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={iconStyle('/dashboard/routing')}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.856 1.928a1.125 1.125 0 01-1.006 0L9.503 3.813a1.125 1.125 0 00-1.006 0L3.622 6.565c-.383.19-.622.58-.622 1.006v12.166c0 .836.88 1.38 1.628 1.006l3.856-1.928a1.125 1.125 0 011.006 0l3.856 1.928a1.125 1.125 0 001.006 0z" />
-                  </svg>
-                  <span className={`whitespace-nowrap truncate ${isCollapsed ? 'md:hidden' : ''} ${pathname.startsWith(`/${activeLocale}/dashboard/routing`) ? 'font-semibold' : ''}`}>
-                    {translations.dashboard.dispatchRouting}
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={toggleDispatchExpanded}
-                  title={isDispatchExpanded ? (isEs ? 'Colapsar subenlaces' : 'Collapse sublinks') : (isEs ? 'Expandir subenlaces' : 'Expand sublinks')}
-                  aria-label={isDispatchExpanded ? 'Collapse sublinks' : 'Expand sublinks'}
-                  aria-expanded={isDispatchExpanded}
-                  className={`p-1.5 mr-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-200/50 transition cursor-pointer ${
-                    isCollapsed ? 'md:hidden' : ''
-                  }`}
-                >
-                  {isDispatchExpanded ? (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-              {isDispatchExpanded ? (
-                <div className={`ml-5 pl-2.5 border-l border-slate-200 space-y-0.5 ${isCollapsed ? 'md:hidden' : ''}`}>
-                  {canAccessLiveTracking ? (
-                    <Link href={localizedHref('/dashboard/tracking')} onClick={closeSidebar} className={sublinkStyle('/dashboard/tracking')}>
-                      <span>{translations.dashboard.liveTracking}</span>
+                  {canShowDispatchRouting ? (
+                    <Link
+                      href={localizedHref('/dashboard/routing')}
+                      onClick={closeSidebar}
+                      title={translations.dashboard.dispatchRouting}
+                      className={`flex-1 flex items-center gap-2.5 px-3 py-2 text-sm font-medium hover:text-gray-900 min-w-0 ${
+                        isCollapsed ? 'md:justify-center md:px-2' : ''
+                      }`}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={iconStyle('/dashboard/routing')}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.856 1.928a1.125 1.125 0 01-1.006 0L9.503 3.813a1.125 1.125 0 00-1.006 0L3.622 6.565c-.383.19-.622.58-.622 1.006v12.166c0 .836.88 1.38 1.628 1.006l3.856-1.928a1.125 1.125 0 011.006 0l3.856 1.928a1.125 1.125 0 001.006 0z" />
+                      </svg>
+                      <span className={`whitespace-nowrap truncate ${isCollapsed ? 'md:hidden' : ''} ${pathname.startsWith(`/${activeLocale}/dashboard/routing`) ? 'font-semibold' : ''}`}>
+                        {translations.dashboard.dispatchRouting}
+                      </span>
                     </Link>
-                  ) : null}
-                  <Link href={localizedHref('/dashboard/driver-shift')} onClick={closeSidebar} className={sublinkStyle('/dashboard/driver-shift')}>
-                    <span>{translations.dashboard.driverShiftPortal}</span>
-                  </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={toggleDispatchExpanded}
+                      title={translations.dashboard.dispatchRouting}
+                      className={`flex-1 flex items-center gap-2.5 px-3 py-2 text-sm font-medium hover:text-gray-900 min-w-0 text-left cursor-pointer ${
+                        isCollapsed ? 'md:justify-center md:px-2' : ''
+                      }`}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-4 h-4 shrink-0 transition-colors ${isDispatchSublinkActive ? 'text-emerald-600' : 'text-current'}`}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.856 1.928a1.125 1.125 0 01-1.006 0L9.503 3.813a1.125 1.125 0 00-1.006 0L3.622 6.565c-.383.19-.622.58-.622 1.006v12.166c0 .836.88 1.38 1.628 1.006l3.856-1.928a1.125 1.125 0 011.006 0l3.856 1.928a1.125 1.125 0 001.006 0z" />
+                      </svg>
+                      <span className={`whitespace-nowrap truncate ${isCollapsed ? 'md:hidden' : ''} ${isDispatchSublinkActive ? 'font-semibold text-emerald-800' : ''}`}>
+                        {translations.dashboard.dispatchRouting}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleDispatchExpanded}
+                    title={isDispatchExpanded ? (isEs ? 'Colapsar subenlaces' : 'Collapse sublinks') : (isEs ? 'Expandir subenlaces' : 'Expand sublinks')}
+                    aria-label={isDispatchExpanded ? 'Collapse sublinks' : 'Expand sublinks'}
+                    aria-expanded={isDispatchExpanded}
+                    className={`p-1.5 mr-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-200/50 transition cursor-pointer ${
+                      isCollapsed ? 'md:hidden' : ''
+                    }`}
+                  >
+                    {isDispatchExpanded ? (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    )}
+                  </button>
                 </div>
-              ) : null}
-            </div>
+                {isDispatchExpanded ? (
+                  <div className={`ml-5 pl-2.5 border-l border-slate-200 space-y-0.5 ${isCollapsed ? 'md:hidden' : ''}`}>
+                    {canShowLiveTracking ? (
+                      <Link href={localizedHref('/dashboard/tracking')} onClick={closeSidebar} className={sublinkStyle('/dashboard/tracking')}>
+                        <span>{translations.dashboard.liveTracking}</span>
+                      </Link>
+                    ) : null}
+                    {canShowDriverShift ? (
+                      <Link href={localizedHref('/dashboard/driver-shift')} onClick={closeSidebar} className={sublinkStyle('/dashboard/driver-shift')}>
+                        <span>{translations.dashboard.driverShiftPortal}</span>
+                      </Link>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            )
           ) : null}
 
           {canShowMoneyGroup ? (
@@ -447,12 +501,12 @@ export default function DashboardSidebar({
               </div>
               {isMoneyExpanded ? (
                 <div className={`ml-5 pl-2.5 border-l border-slate-200 space-y-0.5 ${isCollapsed ? 'md:hidden' : ''}`}>
-                  {hasModuleAccess('invoice') ? (
+                  {canShowPayouts ? (
                     <Link href={localizedHref('/dashboard/payouts')} onClick={closeSidebar} className={sublinkStyle('/dashboard/payouts')}>
                       <span>{isEs ? 'Pagos' : 'Payouts'}</span>
                     </Link>
                   ) : null}
-                  {canAccessExpenses && hasModuleAccess('expenses') ? (
+                  {canShowExpenses ? (
                     <Link href={localizedHref('/dashboard/expense-ledger')} onClick={closeSidebar} className={sublinkStyle('/dashboard/expense-ledger')}>
                       <span>{translations.dashboard.expenses}</span>
                     </Link>

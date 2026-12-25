@@ -344,22 +344,28 @@ export default function TeamsPanel({
   const getModuleLabel = (moduleId: string) => {
     const labels: Record<string, string> = isEs
       ? {
-          customers: 'Módulo de Clientes',
-          estimates: 'Módulo de Cotizaciones',
-          jobs: 'Módulo de Trabajos',
-          dispatch: 'Módulo de Despacho',
-          invoice: 'Módulo de Facturas',
-          expenses: 'Módulo de Gastos',
-          settings: 'Módulo de Configuración',
+          customers: 'Clientes',
+          estimates: 'Cotizaciones',
+          jobs: 'Programación de Trabajos',
+          invoice: 'Facturas',
+          dispatch: 'Enrutamiento de Despacho',
+          tracking: 'Rastreo en Vivo',
+          driver_shift: 'Portal de Turnos de Conductor',
+          payouts: 'Pagos (Payouts)',
+          expenses: 'Gastos',
+          settings: 'Configuración',
         }
       : {
-          customers: 'Customers module',
-          estimates: 'Quotes module',
-          jobs: 'Jobs module',
-          dispatch: 'Dispatch module',
-          invoice: 'Invoice module',
-          expenses: 'Expenses module',
-          settings: 'Settings module',
+          customers: 'Customers',
+          estimates: 'Quotes',
+          jobs: 'Job Scheduling',
+          invoice: 'Invoices',
+          dispatch: 'Dispatch Routing',
+          tracking: 'Live Tracking',
+          driver_shift: 'Driver Shift Portal',
+          payouts: 'Payouts',
+          expenses: 'Expenses',
+          settings: 'Settings',
         };
 
     return labels[moduleId] || moduleId;
@@ -680,9 +686,10 @@ export default function TeamsPanel({
               <p className="text-xs text-slate-500 mt-1">{isEs ? 'Configura permisos por módulo.' : 'Configure module permissions.'}</p>
             </div>
 
-            <div className="px-5 py-4 space-y-2 max-h-[55vh] overflow-y-auto">
-              {allPermissions.map((permission) => (
-                <label key={permission} className="flex items-center gap-2 text-sm text-slate-700">
+            <div className="px-5 py-4 space-y-3 max-h-[60vh] overflow-y-auto">
+              {/* Top-level standalone modules */}
+              {(['customers', 'estimates', 'jobs', 'invoice'] as const).map((permission) => (
+                <label key={permission} className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={draftPermissions.includes(permission)}
@@ -690,9 +697,75 @@ export default function TeamsPanel({
                     disabled={isSavingRolePermissions}
                     className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                   />
-                  <span>{getModuleLabel(permission)}</span>
+                  <span className="font-medium">{getModuleLabel(permission)}</span>
                 </label>
               ))}
+
+              {/* Dispatch group + submenus */}
+              <div className="pt-2 border-t border-slate-100 space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {isEs ? 'Despacho' : 'Dispatch'}
+                </p>
+                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draftPermissions.includes('dispatch')}
+                    onChange={() => toggleDraftPermission('dispatch')}
+                    disabled={isSavingRolePermissions}
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="font-medium">{getModuleLabel('dispatch')}</span>
+                </label>
+                <div className="ml-5 pl-3 border-l-2 border-slate-200 space-y-2">
+                  {(['tracking', 'driver_shift'] as const).map((submenu) => (
+                    <label key={submenu} className="flex items-center gap-2.5 text-sm text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draftPermissions.includes(submenu)}
+                        onChange={() => toggleDraftPermission(submenu)}
+                        disabled={isSavingRolePermissions}
+                        className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span>{getModuleLabel(submenu)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Money group + submenus */}
+              <div className="pt-2 border-t border-slate-100 space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {isEs ? 'Dinero' : 'Money'}
+                </p>
+                <div className="ml-5 pl-3 border-l-2 border-slate-200 space-y-2">
+                  {(['payouts', 'expenses'] as const).map((submenu) => (
+                    <label key={submenu} className="flex items-center gap-2.5 text-sm text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draftPermissions.includes(submenu)}
+                        onChange={() => toggleDraftPermission(submenu)}
+                        disabled={isSavingRolePermissions}
+                        className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span>{getModuleLabel(submenu)}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Settings */}
+              <div className="pt-2 border-t border-slate-100">
+                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draftPermissions.includes('settings')}
+                    onChange={() => toggleDraftPermission('settings')}
+                    disabled={isSavingRolePermissions}
+                    className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span className="font-medium">{getModuleLabel('settings')}</span>
+                </label>
+              </div>
             </div>
 
             <div className="px-5 py-4 border-t border-slate-200 flex justify-end gap-2">

@@ -22,8 +22,8 @@ export default async function TrackingDashboardPage({
   const { organization: org, role } = await getUserOrganization(user.id);
   if (!org) redirect(`/${locale}/auth/access-pending`);
 
-  const canAccessDispatch = await hasDashboardModuleAccess(org.id, role, 'dispatch');
-  if (!canAccessDispatch) {
+  const canAccessTracking = await hasDashboardModuleAccess(org.id, role, 'tracking');
+  if (!canAccessTracking) {
     redirect(`/${locale}/dashboard`);
   }
 
