@@ -33,6 +33,19 @@ import { loadCustomMaterialsCatalog } from '@/lib/customMaterialsCatalog';
 import { reserveDocumentNumber } from '@/lib/documentNumbers';
 import { syncUploadedPhotosToCustomerGallery, type SyncPhotoInput } from '@/lib/customerPhotos';
 import { buildQuoteResponseUrl } from '@/lib/quoteApprovalToken';
+import {
+  computeVehicleLocks,
+  driverMatchesJob,
+  enrichJobsWithDriverAssignments,
+  getAssignableDrivers,
+  getDriverKey,
+  isLockOwnedByDriver,
+  loadDriverShiftStates,
+  normalizeDriverEmail,
+  releaseDriverVehicles,
+  saveDriverShiftAction,
+  saveJobDriverAssignment,
+} from '@/lib/driverAssignments';
 import { notifyOrganizationUsers } from '@/lib/webPush';
 import {
   isMissingLineItemsColumnError,
@@ -238,6 +251,7 @@ export async function createJob(formData: FormData) {
   const costAmountInput = parseFloat(formData.get('costAmount') as string || '0');
   const notes = formData.get('notes') as string;
   const truckId = formData.get('truckId') as string || null;
+  const assignedDriverKey = ((formData.get('assignedDriverKey') as string) || '').trim() || null;
   const subcontractorId = (formData.get('subcontractorId') as string) || null;
   const subcontractorPayInput = parseFloat((formData.get('subcontractorPayAmount') as string) || '0');
   const subcontractorPayAmount = Number.isFinite(subcontractorPayInput) && subcontractorPayInput > 0 ? subcontractorPayInput : 0;
@@ -315,6 +329,31 @@ export async function createJob(formData: FormData) {
 
   const jobId = insertedJobs?.id;
 
+  // Persist optional driver assignment
+  if (jobId && assignedDriverKey) {
+    try {
+      const { data: { user: assignUser } } = await supabase.auth.getUser();
+      const orgCtx = assignUser ? await getUserOrganization(assignUser.id) : null;
+      if (orgCtx?.organization) {
+        const assignable = await getAssignableDrivers(orgCtx.organization.id);
+        const matchedDriver = assignable.find(
+          (d) => d.key === assignedDriverKey || d.userId === assignedDriverKey || d.email === normalizeDriverEmail(assignedDriverKey)
+        ) || null;
+        if (matchedDriver) {
+          await saveJobDriverAssignment(
+            orgCtx.organization.id,
+            jobId,
+            matchedDriver,
+            assignUser?.id || null,
+            assignUser?.email || null
+          );
+        }
+      }
+    } catch (driverAssignErr) {
+      console.warn('[createJob] Driver assignment warning:', driverAssignErr);
+    }
+  }
+
   // Send job scheduled confirmation email to the customer
   try {
     const supabase2 = await createClient();
@@ -391,7 +430,11 @@ export async function createJob(formData: FormData) {
   revalidatePath('/');
   revalidatePath('/dashboard');
   revalidatePath('/dashboard/schedule');
+  revalidatePath('/[lng]/dashboard/schedule', 'page');
   revalidatePath('/dashboard/routing');
+  revalidatePath('/[lng]/dashboard/routing', 'page');
+  revalidatePath('/dashboard/driver-shift');
+  revalidatePath('/[lng]/dashboard/driver-shift', 'page');
   revalidatePath('/dashboard/print-reports');
   return { success: true };
 }
@@ -405,21 +448,73 @@ export async function updateJobTruckAssignment(jobId: string, truckId: string | 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthorized operational execution.' };
 
-    const { organization: org } = await getUserOrganization(user.id);
+    const { organization: org, role } = await getUserOrganization(user.id);
     if (!org) return { error: 'No organizational profile found.' };
+
+    const admin = createAdminClient();
+    const { data: customers } = await admin
+      .from('customers')
+      .select('id')
+      .eq('organization_id', org.id);
+    const customerIds = (customers || []).map((c) => c.id);
+
+    const { data: properties } = customerIds.length > 0
+      ? await admin.from('properties').select('id').in('customer_id', customerIds)
+      : { data: [] };
+    const propertyIds = (properties || []).map((p) => p.id);
+
+    const { data: jobRow } = propertyIds.length > 0
+      ? await admin
+          .from('jobs')
+          .select('*')
+          .eq('id', jobId)
+          .in('property_id', propertyIds)
+          .maybeSingle()
+      : { data: null };
+
+    if (!jobRow) {
+      return { error: 'Job not found for this organization.' };
+    }
+
+    const normalizedRole = String(role || '').toLowerCase();
+    const canManageAnyJob = ['owner', 'admin', 'manager', 'dispatcher', 'supervisor'].includes(normalizedRole);
+
+    if (!canManageAnyJob) {
+      const [enriched] = await enrichJobsWithDriverAssignments(org.id, [jobRow]);
+      const selfDriver = {
+        key: getDriverKey(user.id, user.email),
+        userId: user.id,
+        email: normalizeDriverEmail(user.email),
+      };
+      if (!enriched || !driverMatchesJob(selfDriver, enriched)) {
+        return { error: 'You can only update vehicles on jobs assigned to you.' };
+      }
+    }
+
+    if (truckId) {
+      const { data: validTruck } = await admin
+        .from('trucks')
+        .select('id')
+        .eq('id', truckId)
+        .eq('organization_id', org.id)
+        .maybeSingle();
+      if (!validTruck) {
+        return { error: 'Selected vehicle was not found for this organization.' };
+      }
+    }
 
     const updatePayload: { truck_id: string | null; route_order?: number | null } = { truck_id: truckId };
     if (routeOrder !== undefined) {
       updatePayload.route_order = routeOrder;
     }
 
-    let { error } = await supabase
+    let { error } = await admin
       .from('jobs')
       .update(updatePayload)
       .eq('id', jobId);
 
     if (error && routeOrder !== undefined && error.message?.includes('route_order')) {
-      const fallback = await supabase
+      const fallback = await admin
         .from('jobs')
         .update({ truck_id: truckId })
         .eq('id', jobId);
@@ -440,34 +535,268 @@ export async function updateJobTruckAssignment(jobId: string, truckId: string | 
   }
 }
 
-export async function updateJobStatusByDriver(jobId: string, status: 'scheduled' | 'in_progress' | 'completed') {
+export async function assignVehicleToDriverJobs(truckId: string | null, driverKey?: string | null) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'Unauthorized operational execution.' };
+
+    const { organization: org, role } = await getUserOrganization(user.id);
+    if (!org) return { error: 'No organizational profile found.' };
+
+    const admin = createAdminClient();
+    const normalizedRole = String(role || '').toLowerCase();
+    const canManageOthers = ['owner', 'admin', 'manager', 'dispatcher', 'supervisor'].includes(normalizedRole);
+
+    const [orgTrucksRes, drivers, shiftStates] = await Promise.all([
+      admin
+        .from('trucks')
+        .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+        .eq('organization_id', org.id)
+        .eq('is_active', true),
+      getAssignableDrivers(org.id),
+      loadDriverShiftStates(org.id),
+    ]);
+
+    const orgTrucks = orgTrucksRes.data || [];
+    if (truckId && !orgTrucks.some((t: any) => t.id === truckId)) {
+      return { error: 'Selected vehicle was not found for this organization.' };
+    }
+
+    const selfDriver =
+      drivers.find((d) => d.userId === user.id || d.email === normalizeDriverEmail(user.email)) || {
+        key: getDriverKey(user.id, user.email),
+        userId: user.id,
+        email: normalizeDriverEmail(user.email),
+        name: (user.user_metadata as any)?.full_name || user.email || 'Driver',
+      };
+
+    let targetDriver = selfDriver;
+    if (canManageOthers && driverKey && driverKey.trim()) {
+      const matched = drivers.find(
+        (d) =>
+          d.key === driverKey.trim() ||
+          d.userId === driverKey.trim() ||
+          d.email === normalizeDriverEmail(driverKey)
+      );
+      if (matched) {
+        targetDriver = matched;
+      }
+    }
+
+    const activeShiftForDriver = shiftStates[targetDriver.key];
+    if (!canManageOthers && activeShiftForDriver?.isActive) {
+      return { error: 'End your active shift before changing vehicles.' };
+    }
+
+    const currentLocks = computeVehicleLocks(orgTrucks as any, shiftStates);
+    if (truckId) {
+      const existingLock = currentLocks[truckId];
+      if (existingLock && !isLockOwnedByDriver(existingLock, targetDriver) && !canManageOthers) {
+        return { error: `This vehicle is currently assigned to ${existingLock.driverName}.` };
+      }
+    }
+
+    const { data: customers } = await admin
+      .from('customers')
+      .select('id')
+      .eq('organization_id', org.id);
+    const customerIds = (customers || []).map((c) => c.id);
+
+    const { data: properties } = customerIds.length > 0
+      ? await admin.from('properties').select('id').in('customer_id', customerIds)
+      : { data: [] };
+    const propertyIds = (properties || []).map((p) => p.id);
+
+    const { data: openJobs } = propertyIds.length > 0
+      ? await admin
+          .from('jobs')
+          .select('*')
+          .in('property_id', propertyIds)
+          .neq('status', 'archived')
+          .neq('status', 'completed')
+      : { data: [] };
+
+    const enrichedOpenJobs = await enrichJobsWithDriverAssignments(org.id, openJobs || []);
+    const matchingJobIds = enrichedOpenJobs
+      .filter((job) => driverMatchesJob(targetDriver, job))
+      .map((job) => job.id);
+
+    if (matchingJobIds.length > 0) {
+      const { error: updateJobsErr } = await admin
+        .from('jobs')
+        .update({ truck_id: truckId || null })
+        .in('id', matchingJobIds);
+
+      if (updateJobsErr) {
+        return { error: updateJobsErr.message };
+      }
+    }
+
+    // Release any other vehicles previously held by this driver, then reserve the newly selected one
+    await releaseDriverVehicles(org.id, targetDriver, truckId || null);
+
+    if (truckId) {
+      try {
+        await admin
+          .from('trucks')
+          .update({
+            assigned_driver_id: targetDriver.userId || null,
+            driver_name: targetDriver.name || null,
+            driver_email: targetDriver.email || null,
+          } as any)
+          .eq('id', truckId)
+          .eq('organization_id', org.id);
+      } catch {
+        // Optional columns may not exist yet
+      }
+    }
+
+    const { data: refreshedTrucks } = await admin
+      .from('trucks')
+      .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+      .eq('organization_id', org.id)
+      .eq('is_active', true);
+
+    const updatedLocks = computeVehicleLocks((refreshedTrucks || []) as any, shiftStates);
+
+    revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
+    revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
+    revalidatePath('/dashboard/schedule');
+    revalidatePath('/[lng]/dashboard/schedule', 'page');
+    revalidatePath('/dashboard/tracking');
+    revalidatePath('/[lng]/dashboard/tracking', 'page');
+
+    return {
+      success: true,
+      updatedJobIds: matchingJobIds,
+      vehicleLocks: updatedLocks,
+    };
+  } catch (err: unknown) {
+    return { error: (err as Error)?.message || 'Failed to assign vehicle to driver jobs.' };
+  }
+}
+
+export async function updateJobStatusByDriver(
+  jobId: string,
+  status: 'scheduled' | 'dispatched' | 'in_progress' | 'completed',
+  driverKey?: string | null
+) {
   if (!jobId) return { error: 'Missing Job ID' };
+
+  // public.jobs enforces jobs_status_check: ('scheduled', 'dispatched', 'completed', 'archived')
+  const dbStatus: 'scheduled' | 'dispatched' | 'completed' =
+    status === 'in_progress' ? 'dispatched' : status;
+  const isStartedOrDone = dbStatus === 'dispatched' || dbStatus === 'completed';
 
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthorized operational execution.' };
 
-    const { organization: org } = await getUserOrganization(user.id);
+    const { organization: org, role } = await getUserOrganization(user.id);
     if (!org) return { error: 'No organizational profile found.' };
 
-    const { data: jobRow } = await supabase
-      .from('jobs')
-      .select('id, job_type, properties(street_address, customers(first_name, last_name, company_name))')
-      .eq('id', jobId)
-      .maybeSingle();
+    const admin = createAdminClient();
+    const { data: customers } = await admin
+      .from('customers')
+      .select('id')
+      .eq('organization_id', org.id);
+    const customerIds = (customers || []).map((c) => c.id);
 
-    const { error } = await supabase
+    const { data: properties } = customerIds.length > 0
+      ? await admin.from('properties').select('id').in('customer_id', customerIds)
+      : { data: [] };
+    const propertyIds = (properties || []).map((p) => p.id);
+
+    const { data: jobRow } = propertyIds.length > 0
+      ? await admin
+          .from('jobs')
+          .select('*, properties(street_address, customers(first_name, last_name, company_name))')
+          .eq('id', jobId)
+          .in('property_id', propertyIds)
+          .maybeSingle()
+      : { data: null };
+
+    if (!jobRow) {
+      return { error: 'Job not found for this organization.' };
+    }
+
+    const normalizedRole = String(role || '').toLowerCase();
+    const canManageAnyJob = ['owner', 'admin', 'manager', 'dispatcher', 'supervisor'].includes(normalizedRole);
+
+    const [enriched] = await enrichJobsWithDriverAssignments(org.id, [jobRow]);
+    const hasAssignedDriver = Boolean(enriched?.assigned_driver_id || enriched?.assigned_driver_email);
+    const selfDriver = {
+      key: getDriverKey(user.id, user.email),
+      userId: user.id,
+      email: normalizeDriverEmail(user.email),
+      name: (user.user_metadata as any)?.full_name || user.email || 'Driver',
+    };
+
+    if (!canManageAnyJob) {
+      const directlyAssigned = Boolean(enriched && driverMatchesJob(selfDriver, enriched));
+
+      let assignedViaHeldVehicle = false;
+      if (!directlyAssigned && !hasAssignedDriver && jobRow.truck_id) {
+        const [{ data: orgTrucks }, shiftStates] = await Promise.all([
+          admin
+            .from('trucks')
+            .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+            .eq('organization_id', org.id)
+            .eq('is_active', true),
+          loadDriverShiftStates(org.id),
+        ]);
+        const locks = computeVehicleLocks((orgTrucks || []) as any, shiftStates);
+        const lock = locks[jobRow.truck_id];
+        assignedViaHeldVehicle = Boolean(lock && isLockOwnedByDriver(lock, selfDriver));
+      }
+
+      if (!directlyAssigned && !assignedViaHeldVehicle) {
+        return { error: 'You can only update jobs assigned to you or your reserved vehicle.' };
+      }
+    }
+
+    // If this was a pre-assigned vehicle job with no driver yet, record the driver once started/completed
+    if (!hasAssignedDriver && isStartedOrDone) {
+      const drivers = await getAssignableDrivers(org.id);
+      let driverToStamp =
+        drivers.find((d) => d.userId === user.id || d.email === selfDriver.email) || {
+          key: selfDriver.key,
+          userId: selfDriver.userId,
+          email: selfDriver.email,
+          name: selfDriver.name,
+          role: normalizedRole || 'driver',
+          phone: null,
+          status: 'accepted' as const,
+        };
+
+      if (canManageAnyJob && driverKey && driverKey.trim()) {
+        const matched = drivers.find(
+          (d) =>
+            d.key === driverKey.trim() ||
+            d.userId === driverKey.trim() ||
+            d.email === normalizeDriverEmail(driverKey)
+        );
+        if (matched) driverToStamp = matched;
+      }
+
+      await saveJobDriverAssignment(org.id, jobId, driverToStamp, user.id, user.email);
+    }
+
+    const { error } = await admin
       .from('jobs')
       .update({
-        status,
-        completed_at: status === 'completed' ? new Date().toISOString() : null,
+        status: dbStatus,
+        completed_at: dbStatus === 'completed' ? new Date().toISOString() : null,
       })
       .eq('id', jobId);
 
     if (error) return { error: error.message };
 
-    if (status === 'in_progress' || status === 'completed') {
+    if (isStartedOrDone) {
       const propRaw = Array.isArray((jobRow as any)?.properties)
         ? (jobRow as any).properties[0]
         : (jobRow as any)?.properties;
@@ -478,11 +807,11 @@ export async function updateJobStatusByDriver(jobId: string, status: 'scheduled'
         propRaw?.street_address ||
         'Customer';
       const jobLabel = jobRow?.job_type || 'Job';
-      const statusText = status === 'completed' ? 'completed' : 'started';
+      const statusText = dbStatus === 'completed' ? 'completed' : 'started';
 
       await notifyOrganizationUsers({
         organizationId: org.id,
-        title: status === 'completed' ? `Job Completed: ${jobLabel}` : `Job In Progress: ${jobLabel}`,
+        title: dbStatus === 'completed' ? `Job Completed: ${jobLabel}` : `Job In Progress: ${jobLabel}`,
         body: `${jobLabel} for ${customerLabel} was marked ${statusText}.`,
         type: 'job',
         linkUrl: '/dashboard/schedule',
@@ -500,9 +829,227 @@ export async function updateJobStatusByDriver(jobId: string, status: 'scheduled'
     revalidatePath('/[lng]/dashboard/schedule', 'page');
     revalidatePath('/dashboard/customers/[id]', 'page');
     revalidatePath('/[lng]/dashboard/customers/[id]', 'page');
-    return { success: true };
+    return { success: true, status: dbStatus };
   } catch (err: unknown) {
     return { error: (err as Error)?.message || 'Failed to update job status.' };
+  }
+}
+
+export async function assignDriverToJob(jobId: string, driverKey: string | null) {
+  if (!jobId) return { error: 'Missing Job ID.' };
+
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'Unauthorized operational execution.' };
+
+    const { organization: org, role } = await getUserOrganization(user.id);
+    if (!org) return { error: 'No organizational profile found.' };
+
+    const normalizedRole = String(role || '').toLowerCase();
+    const canAssign = ['owner', 'admin', 'manager', 'dispatcher', 'supervisor'].includes(normalizedRole);
+    if (!canAssign) {
+      return { error: 'Only managers or dispatchers can assign drivers to jobs.' };
+    }
+
+    const admin = createAdminClient();
+    const { data: customers } = await admin
+      .from('customers')
+      .select('id')
+      .eq('organization_id', org.id);
+    const customerIds = (customers || []).map((c) => c.id);
+
+    const { data: properties } = customerIds.length > 0
+      ? await admin.from('properties').select('id').in('customer_id', customerIds)
+      : { data: [] };
+    const propertyIds = (properties || []).map((p) => p.id);
+
+    const { data: targetJob } = propertyIds.length > 0
+      ? await admin
+          .from('jobs')
+          .select('id, job_type, scheduled_date, properties(street_address, customers(first_name, last_name, company_name))')
+          .eq('id', jobId)
+          .in('property_id', propertyIds)
+          .maybeSingle()
+      : { data: null };
+
+    if (!targetJob) {
+      return { error: 'Job not found for this organization.' };
+    }
+
+    let matchedDriver = null;
+    if (driverKey && driverKey.trim()) {
+      const normalizedKey = driverKey.trim();
+      const drivers = await getAssignableDrivers(org.id);
+      matchedDriver =
+        drivers.find(
+          (d) =>
+            d.key === normalizedKey ||
+            d.userId === normalizedKey ||
+            d.email === normalizeDriverEmail(normalizedKey)
+        ) || null;
+      if (!matchedDriver) {
+        return { error: 'Selected driver was not found in this organization.' };
+      }
+    }
+
+    const saveResult = await saveJobDriverAssignment(org.id, jobId, matchedDriver, user.id, user.email);
+    if (!saveResult.success) {
+      return { error: saveResult.error || 'Failed to assign driver.' };
+    }
+
+    // Notify organization / assigned driver if someone else was assigned
+    if (matchedDriver && matchedDriver.userId && matchedDriver.userId !== user.id) {
+      const propRaw = Array.isArray((targetJob as any)?.properties)
+        ? (targetJob as any).properties[0]
+        : (targetJob as any)?.properties;
+      const custRaw = Array.isArray(propRaw?.customers) ? propRaw.customers[0] : propRaw?.customers;
+      const customerLabel =
+        `${custRaw?.first_name || ''} ${custRaw?.last_name || ''}`.trim() ||
+        custRaw?.company_name ||
+        propRaw?.street_address ||
+        'Customer';
+
+      await notifyOrganizationUsers({
+        organizationId: org.id,
+        title: `Job Assigned: ${targetJob.job_type || 'Job'}`,
+        body: `${matchedDriver.name} was assigned to ${targetJob.job_type || 'Job'} for ${customerLabel}.`,
+        type: 'job',
+        linkUrl: '/dashboard/driver-shift',
+        excludeUserId: user.id,
+      }).catch(() => {});
+    }
+
+    revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
+    revalidatePath('/dashboard/schedule');
+    revalidatePath('/[lng]/dashboard/schedule', 'page');
+    revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
+    return {
+      success: true,
+      driver: matchedDriver,
+    };
+  } catch (err: unknown) {
+    return { error: (err as Error)?.message || 'Failed to assign driver to job.' };
+  }
+}
+
+export async function setDriverShiftState(
+  action: 'start' | 'end',
+  driverKey?: string | null,
+  vehicleId?: string | null
+) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'Unauthorized operational execution.' };
+
+    const { organization: org, role } = await getUserOrganization(user.id);
+    if (!org) return { error: 'No organizational profile found.' };
+
+    const admin = createAdminClient();
+    const normalizedRole = String(role || '').toLowerCase();
+    const canManageOthers = ['owner', 'admin', 'manager', 'dispatcher', 'supervisor'].includes(normalizedRole);
+
+    const [drivers, orgTrucksRes, shiftStates] = await Promise.all([
+      getAssignableDrivers(org.id),
+      admin
+        .from('trucks')
+        .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+        .eq('organization_id', org.id)
+        .eq('is_active', true),
+      loadDriverShiftStates(org.id),
+    ]);
+
+    const orgTrucks = orgTrucksRes.data || [];
+
+    const selfDriver =
+      drivers.find((d) => d.userId === user.id || d.email === normalizeDriverEmail(user.email)) || {
+        key: getDriverKey(user.id, user.email),
+        userId: user.id,
+        email: normalizeDriverEmail(user.email),
+        name: (user.user_metadata as any)?.full_name || user.email || 'Driver',
+      };
+
+    let targetDriver = selfDriver;
+    if (canManageOthers && driverKey && driverKey.trim()) {
+      const matched = drivers.find(
+        (d) =>
+          d.key === driverKey.trim() ||
+          d.userId === driverKey.trim() ||
+          d.email === normalizeDriverEmail(driverKey)
+      );
+      if (matched) {
+        targetDriver = matched;
+      }
+    }
+
+    const normalizedVehicleId = (vehicleId || '').trim() || null;
+
+    if (action === 'start' && normalizedVehicleId) {
+      const currentLocks = computeVehicleLocks(orgTrucks as any, shiftStates);
+      const existingLock = currentLocks[normalizedVehicleId];
+      if (existingLock && !isLockOwnedByDriver(existingLock, targetDriver) && !canManageOthers) {
+        return { error: `This vehicle is currently assigned to ${existingLock.driverName}.` };
+      }
+
+      // Reserve the vehicle for this driver while on shift
+      await releaseDriverVehicles(org.id, targetDriver, normalizedVehicleId);
+      try {
+        await admin
+          .from('trucks')
+          .update({
+            assigned_driver_id: targetDriver.userId || null,
+            driver_name: targetDriver.name || null,
+            driver_email: targetDriver.email || null,
+          } as any)
+          .eq('id', normalizedVehicleId)
+          .eq('organization_id', org.id);
+      } catch {
+        // Optional columns may not exist
+      }
+    }
+
+    const result = await saveDriverShiftAction(
+      org.id,
+      targetDriver,
+      action,
+      user.id,
+      user.email,
+      action === 'start' ? normalizedVehicleId : null
+    );
+    if (!result.success) {
+      return { error: result.error || 'Failed to update shift status.' };
+    }
+
+    // Auto-release any vehicle held by this driver when they end their shift
+    if (action === 'end') {
+      await releaseDriverVehicles(org.id, targetDriver);
+    }
+
+    const [{ data: refreshedTrucks }, refreshedShifts] = await Promise.all([
+      admin
+        .from('trucks')
+        .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+        .eq('organization_id', org.id)
+        .eq('is_active', true),
+      loadDriverShiftStates(org.id),
+    ]);
+
+    const updatedLocks = computeVehicleLocks((refreshedTrucks || []) as any, refreshedShifts);
+
+    revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
+    revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
+    revalidatePath('/dashboard/schedule');
+    revalidatePath('/[lng]/dashboard/schedule', 'page');
+    revalidatePath('/dashboard/tracking');
+    revalidatePath('/[lng]/dashboard/tracking', 'page');
+    return { success: true, shift: result.shift, vehicleLocks: updatedLocks };
+  } catch (err: unknown) {
+    return { error: (err as Error)?.message || 'Failed to update shift status.' };
   }
 }
 
@@ -589,6 +1136,7 @@ export async function updateJobScheduleDetails(
     autoChargeEnabled?: boolean;
     subcontractorId?: string | null;
     subcontractorPayAmount?: number | null;
+    assignedDriverKey?: string | null;
   }
 ) {
   if (!jobId || !scheduledDate) return { error: 'Missing scheduling parameters.' };
@@ -599,12 +1147,7 @@ export async function updateJobScheduleDetails(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthorized operational execution.' };
 
-    const { data: org } = await supabase
-      .from('organizations')
-      .select('id')
-      .eq('owner_id', user.id)
-      .single();
-
+    const { organization: org } = await getUserOrganization(user.id);
     if (!org) return { error: 'No organizational profile found.' };
 
     const { data: customers } = await supabase
@@ -664,8 +1207,28 @@ export async function updateJobScheduleDetails(
 
     if (error) return { error: error.message };
 
+    if (options?.assignedDriverKey !== undefined) {
+      const normalizedKey = (options.assignedDriverKey || '').trim();
+      let matchedDriver = null;
+      if (normalizedKey) {
+        const assignable = await getAssignableDrivers(org.id);
+        matchedDriver =
+          assignable.find(
+            (d) =>
+              d.key === normalizedKey ||
+              d.userId === normalizedKey ||
+              d.email === normalizeDriverEmail(normalizedKey)
+          ) || null;
+      }
+      await saveJobDriverAssignment(org.id, jobId, matchedDriver, user.id, user.email);
+    }
+
     revalidatePath('/dashboard/schedule');
+    revalidatePath('/[lng]/dashboard/schedule', 'page');
     revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
+    revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
     return { success: true };
   } catch (err: unknown) {
     return { error: (err as Error)?.message || 'Failed to update schedule details.' };
@@ -4878,14 +5441,29 @@ export async function assignDriverToVehicle(vehicleId: string, driverName: strin
       // Background telematics update warning safely handled
     }
 
-    // Attempt to persist in trucks table if columns exist
+    // Persist driver reservation in trucks table and ensure driver isn't double-booked onto another vehicle
     try {
       const supabaseAdmin = createAdminClient();
+      const normalizedEmail = normalizeDriverEmail(driverEmail);
+      let matchedUserId: string | null = null;
+      let resolvedName = driverName || null;
+
+      if (normalizedEmail) {
+        const assignable = await getAssignableDrivers(org.id);
+        const matched = assignable.find((d) => d.email === normalizedEmail);
+        if (matched) {
+          matchedUserId = matched.userId;
+          resolvedName = matched.name;
+          await releaseDriverVehicles(org.id, matched, vehicleId);
+        }
+      }
+
       await supabaseAdmin
         .from('trucks')
         .update({
-          driver_name: driverName || null,
-          driver_email: driverEmail || null,
+          assigned_driver_id: normalizedEmail ? matchedUserId : null,
+          driver_name: normalizedEmail ? resolvedName : null,
+          driver_email: normalizedEmail || null,
         } as any)
         .eq('id', vehicleId)
         .eq('organization_id', org.id);
@@ -4894,8 +5472,11 @@ export async function assignDriverToVehicle(vehicleId: string, driverName: strin
     }
 
     revalidatePath('/dashboard/routing');
+    revalidatePath('/[lng]/dashboard/routing', 'page');
     revalidatePath('/dashboard/tracking');
+    revalidatePath('/[lng]/dashboard/tracking', 'page');
     revalidatePath('/dashboard/driver-shift');
+    revalidatePath('/[lng]/dashboard/driver-shift', 'page');
     return { success: true };
   } catch (error: unknown) {
     return { error: (error as Error)?.message || 'Failed to assign driver.' };

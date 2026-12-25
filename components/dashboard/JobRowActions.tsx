@@ -118,7 +118,7 @@ export default function JobRowActions({
   }, [isOpen]);
 
   const isArchived = job.status === 'archived';
-  const isScheduled = job.status === 'scheduled';
+  const isScheduled = job.status === 'scheduled' || job.status === 'dispatched';
   const isCompleted = job.status === 'completed';
 
   const handleArchiveToggle = () => {

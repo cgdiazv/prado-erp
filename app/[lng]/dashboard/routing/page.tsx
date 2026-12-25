@@ -7,8 +7,7 @@ import { checkTrialExpiry } from '@/lib/trialCheck';
 import { getTranslations } from '@/lib/translations';
 import { geocodeAddressServer } from '@/lib/googleMapsServer';
 import { getUserOrganization } from '@/lib/organization';
-
-import { getTeamMembers } from '@/app/actions';
+import { enrichJobsWithDriverAssignments, getAssignableDrivers } from '@/lib/driverAssignments';
 
 export default async function RoutingPage({
   params,
@@ -48,22 +47,25 @@ export default async function RoutingPage({
     redirect(`/${locale}/dashboard?expired=true`);
   }
 
-  // Fetch customer assets, active fleet vehicles, and team members in parallel
-  const [customersResponse, trucksResponse, teamMembersResponse] = await Promise.all([
+  // Fetch customer assets, active fleet vehicles, and assignable drivers (including owner) in parallel
+  const [customersResponse, trucksResponse, assignableDrivers] = await Promise.all([
     supabase.from('customers').select('id').eq('organization_id', org.id),
-    supabase.from('trucks').select('id, name, plate_number').eq('organization_id', org.id).eq('is_active', true),
-    getTeamMembers(org.id),
+    supabase
+      .from('trucks')
+      .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
+      .eq('organization_id', org.id)
+      .eq('is_active', true),
+    getAssignableDrivers(org.id),
   ]);
 
   const customers = customersResponse.data || [];
   const trucks = trucksResponse.data || [];
-  const rawMembers = teamMembersResponse?.members || [];
-  const drivers = rawMembers.map((m: any) => ({
-    id: m.user_id || m.email,
-    name: `${m.first_name || ''} ${m.last_name || ''}`.trim() || m.email,
-    email: m.email,
-    role: m.role || 'driver',
-    phone: m.phone || null,
+  const drivers = assignableDrivers.map((d) => ({
+    id: d.key,
+    name: d.name,
+    email: d.email,
+    role: d.role || 'driver',
+    phone: d.phone || null,
   }));
   const customerIds = customers.map(c => c.id);
 
@@ -126,8 +128,10 @@ export default async function RoutingPage({
     );
   }
 
-  const jobs = rawJobs
-    ? rawJobs
+  const enrichedRawJobs = await enrichJobsWithDriverAssignments(org.id, rawJobs || []);
+
+  const jobs = enrichedRawJobs
+    ? enrichedRawJobs
       .filter((job) => job.status !== 'archived')
       .map((job) => {
         const hasCoordinates = job.properties?.latitude !== null && job.properties?.longitude !== null;

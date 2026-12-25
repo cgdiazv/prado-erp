@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { createJob } from '@/app/actions';
 import { getTranslations } from '@/lib/translations';
+import type { AssignableDriver } from '@/lib/driverAssignments';
 
 interface Property {
   id: string;
@@ -49,11 +50,12 @@ interface ScheduleJobModalProps {
   services: Service[] | null;
   trucks: Truck[] | null;
   teamMembers?: TeamMember[] | null;
+  assignableDrivers?: AssignableDriver[] | null;
   isIndividualAccount?: boolean;
   locale?: string;
 }
 
-export default function ScheduleJobModal({ properties, customers, services, trucks, teamMembers, isIndividualAccount = false, locale = 'en' }: ScheduleJobModalProps) {
+export default function ScheduleJobModal({ properties, customers, services, trucks, teamMembers, assignableDrivers, isIndividualAccount = false, locale = 'en' }: ScheduleJobModalProps) {
   const translations = getTranslations(locale);
   const isEs = locale.toLowerCase().startsWith('es');
   const [isOpen, setIsOpen] = useState(false);
@@ -63,6 +65,7 @@ export default function ScheduleJobModal({ properties, customers, services, truc
   const [selectedPropertyId, setSelectedPropertyId] = useState('');
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [costAmount, setCostAmount] = useState('');
+  const [assignedDriverKey, setAssignedDriverKey] = useState('');
   const [subcontractorId, setSubcontractorId] = useState('');
   const [subcontractorPayAmount, setSubcontractorPayAmount] = useState('');
   const [useServiceDefaults, setUseServiceDefaults] = useState(true);
@@ -103,6 +106,7 @@ export default function ScheduleJobModal({ properties, customers, services, truc
     setSelectedPropertyId('');
     setSelectedServiceId('');
     setCostAmount('');
+    setAssignedDriverKey('');
     setSubcontractorId('');
     setSubcontractorPayAmount('');
     setUseServiceDefaults(true);
@@ -355,6 +359,27 @@ export default function ScheduleJobModal({ properties, customers, services, truc
                             </option>
                           ))}
                         </select>
+                      )}
+
+                      {assignableDrivers && assignableDrivers.length > 0 && (
+                        <div className="space-y-1">
+                          <label className="block text-[11px] font-semibold text-slate-500">
+                            {isEs ? 'Conductor Asignado' : 'Assigned Driver'}
+                          </label>
+                          <select
+                            name="assignedDriverKey"
+                            value={assignedDriverKey}
+                            onChange={(e) => setAssignedDriverKey(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 cursor-pointer text-slate-900"
+                          >
+                            <option value="">{isEs ? 'Seleccionar conductor (Opcional)...' : 'Select driver (Optional)...'}</option>
+                            {assignableDrivers.map((driver) => (
+                              <option key={driver.key} value={driver.key}>
+                                {driver.name} ({driver.role})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

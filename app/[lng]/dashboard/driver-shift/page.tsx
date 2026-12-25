@@ -1,10 +1,20 @@
 import { createClient } from '@/lib/supabaseServer';
+import { createAdminClient } from '@/lib/supabaseAdmin';
 import { redirect } from 'next/navigation';
 import DriverShiftPortal from '@/components/dashboard/DriverShiftPortal';
 import { hasDashboardModuleAccess } from '@/lib/dashboardRolePermissions';
 import { canUseDispatchEngine } from '@/lib/subscriptionAccess';
 import { checkTrialExpiry } from '@/lib/trialCheck';
 import { getUserOrganization } from '@/lib/organization';
+import {
+  computeVehicleLocks,
+  driverMatchesJob,
+  enrichJobsWithDriverAssignments,
+  getAssignableDrivers,
+  getDriverKey,
+  loadDriverShiftStates,
+  normalizeDriverEmail,
+} from '@/lib/driverAssignments';
 
 export default async function DriverShiftPage({
   params,
@@ -15,7 +25,6 @@ export default async function DriverShiftPage({
   const locale = resolvedParams.lng ?? 'en';
 
   const supabase = await createClient();
-
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -38,33 +47,40 @@ export default async function DriverShiftPage({
     redirect(`/${locale}/dashboard?expired=true`);
   }
 
-  // Fetch active fleet trucks
-  const { data: trucks } = await supabase
-    .from('trucks')
-    .select('id, name, plate_number, status')
-    .eq('organization_id', org.id)
-    .eq('is_active', true);
+  const normalizedRole = String(role || '').toLowerCase();
+  const canManageDrivers = ['owner', 'admin', 'manager', 'dispatcher', 'supervisor'].includes(normalizedRole);
 
-  // Fetch customer assets for property lookups
-  const { data: customers } = await supabase
-    .from('customers')
-    .select('id')
-    .eq('organization_id', org.id);
+  // Use admin client strictly scoped to org.id so drivers and managers both read their jobs reliably
+  const admin = createAdminClient();
 
-  const customerIds = (customers || []).map((c) => c.id);
+  const [drivers, initialShifts, customersRes, vehiclesRes] = await Promise.all([
+    getAssignableDrivers(org.id),
+    loadDriverShiftStates(org.id),
+    admin.from('customers').select('id').eq('organization_id', org.id),
+    admin
+      .from('trucks')
+      .select('id, name, plate_number, status, assigned_driver_id, driver_name, driver_email')
+      .eq('organization_id', org.id)
+      .eq('is_active', true)
+      .order('name', { ascending: true }),
+  ]);
+
+  const vehicles = vehiclesRes.data || [];
+  const initialVehicleLocks = computeVehicleLocks(vehicles as any, initialShifts);
+
+  const customerIds = (customersRes.data || []).map((c) => c.id);
 
   const { data: properties } = customerIds.length > 0
-    ? await supabase.from('properties').select('id').in('customer_id', customerIds)
+    ? await admin.from('properties').select('id').in('customer_id', customerIds)
     : { data: [] };
 
   const propertyIds = (properties || []).map((p) => p.id);
 
-  // Fetch jobs assigned to fleet properties (using * so missing optional columns like route_order never break the query)
   const { data: rawJobs, error: jobsError } = propertyIds.length > 0
-    ? await supabase
+    ? await admin
         .from('jobs')
         .select(
-          '*, truck_id, properties(street_address, city, state, zip_code, latitude, longitude, customer_id, customers(first_name, last_name, company_name, phone, email))'
+          '*, properties(street_address, city, state, zip_code, latitude, longitude, customer_id, customers(first_name, last_name, company_name, phone, email))'
         )
         .in('property_id', propertyIds)
         .neq('status', 'archived')
@@ -75,28 +91,55 @@ export default async function DriverShiftPage({
     console.error('[DriverShiftPage] Failed to load jobs:', jobsError.message);
   }
 
-  const jobs = (rawJobs || []).sort((a: any, b: any) => {
-    const aOrder = a.route_order;
-    const bOrder = b.route_order;
-    if (aOrder !== null && aOrder !== undefined && bOrder !== null && bOrder !== undefined) {
-      return aOrder - bOrder;
-    }
-    if (aOrder !== null && aOrder !== undefined) return -1;
-    if (bOrder !== null && bOrder !== undefined) return 1;
-    const aTime = a.scheduled_date ? new Date(a.scheduled_date).getTime() : 0;
-    const bTime = b.scheduled_date ? new Date(b.scheduled_date).getTime() : 0;
-    return aTime - bTime;
-  });
+  const enrichedJobs = await enrichJobsWithDriverAssignments(org.id, rawJobs || []);
+
+  // Ensure current logged-in user is always represented in drivers list
+  const currentUserEmail = normalizeDriverEmail(user.email);
+  const currentDriverRecord =
+    drivers.find((d) => d.userId === user.id || d.email === currentUserEmail) || {
+      key: getDriverKey(user.id, currentUserEmail),
+      userId: user.id,
+      name: (user.user_metadata as any)?.full_name || user.email || 'Driver',
+      email: currentUserEmail,
+      role: normalizedRole || 'driver',
+      phone: null,
+      status: 'accepted' as const,
+    };
+
+  const normalizedDrivers = drivers.some((d) => d.key === currentDriverRecord.key)
+    ? drivers
+    : [currentDriverRecord, ...drivers];
+
+  // Non-manager drivers receive jobs assigned directly to them PLUS jobs pre-assigned to their reserved
+  // vehicle or any currently available vehicle (without another driver assigned)
+  const visibleJobs = canManageDrivers
+    ? enrichedJobs
+    : enrichedJobs.filter((job) => {
+        if (driverMatchesJob(currentDriverRecord, job)) return true;
+        if (job.status === 'completed') return false;
+        const hasOtherDriver = Boolean(job.assigned_driver_id || job.assigned_driver_email);
+        if (hasOtherDriver || !job.truck_id) return false;
+        const lock = initialVehicleLocks[job.truck_id];
+        if (!lock) return true;
+        return (
+          (currentDriverRecord.userId && lock.driverUserId === currentDriverRecord.userId) ||
+          (currentDriverRecord.email && lock.driverEmail === currentDriverRecord.email) ||
+          lock.driverKey === currentDriverRecord.key
+        );
+      });
 
   return (
     <main className="flex-1 overflow-y-auto">
       <div className="w-full px-6 md:px-10 pt-10 pb-8 text-left">
         <DriverShiftPortal
-          trucks={trucks || []}
-          jobs={jobs as any}
+          drivers={normalizedDrivers}
+          vehicles={vehicles}
+          initialVehicleLocks={initialVehicleLocks}
+          jobs={visibleJobs as any}
+          initialShifts={initialShifts}
+          currentDriverKey={currentDriverRecord.key}
+          canManageDrivers={canManageDrivers}
           locale={locale}
-          userEmail={user.email}
-          userName={user.user_metadata?.full_name}
         />
       </div>
     </main>

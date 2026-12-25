@@ -8,6 +8,7 @@ import { checkTrialExpiry } from '@/lib/trialCheck';
 import { getTranslations } from '@/lib/translations';
 import { getTeamMembers } from '@/app/actions';
 import { getUserOrganization } from '@/lib/organization';
+import { enrichJobsWithDriverAssignments, getAssignableDrivers } from '@/lib/driverAssignments';
 
 const ARCHIVED_SERVICE_PREFIX = '[[ARCHIVED]] ';
 
@@ -40,8 +41,8 @@ export default async function SchedulePage({
     redirect(`/${locale}/dashboard?expired=true`);
   }
 
-  // Fetch customer, service, active truck records, and team members for the schedule form
-  const [customersResponse, servicesResponse, trucksResponse, teamMembersResponse] = await Promise.all([
+  // Fetch customer, service, active truck records, team members, and assignable drivers
+  const [customersResponse, servicesResponse, trucksResponse, teamMembersResponse, assignableDrivers] = await Promise.all([
     supabase.from('customers').select('id, first_name, last_name, company_name').eq('organization_id', org.id),
     supabase
       .from('services')
@@ -51,6 +52,7 @@ export default async function SchedulePage({
       .order('name', { ascending: true }),
     supabase.from('trucks').select('id, name, plate_number, is_active, status').eq('organization_id', org.id).eq('is_active', true).order('name', { ascending: true }),
     getTeamMembers(org.id),
+    getAssignableDrivers(org.id),
   ]);
 
   const customers = customersResponse.data || [];
@@ -64,9 +66,10 @@ export default async function SchedulePage({
     : [];
   const propertyIds = properties?.map(p => p.id) || [];
 
-  const jobs = propertyIds.length > 0
+  const rawJobs = propertyIds.length > 0
     ? (await supabase.from('jobs').select('*, properties(street_address, latitude, longitude, customer_id)').in('property_id', propertyIds).order('scheduled_date', { ascending: true })).data
     : [];
+  const jobs = await enrichJobsWithDriverAssignments(org.id, rawJobs || []);
 
   return (
         <main className="flex-1 overflow-y-auto">
@@ -84,6 +87,7 @@ export default async function SchedulePage({
                 services={services}
                 trucks={trucks}
                 teamMembers={teamMembers}
+                assignableDrivers={assignableDrivers}
                 isIndividualAccount={!canAssignTrucks}
                 locale={locale}
               />
@@ -94,6 +98,7 @@ export default async function SchedulePage({
               jobs={jobs}
               trucks={trucks}
               teamMembers={teamMembers}
+              assignableDrivers={assignableDrivers}
               locale={locale}
             />
 

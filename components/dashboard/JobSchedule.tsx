@@ -8,6 +8,7 @@ import { getTranslations } from '@/lib/translations';
 import { downloadICS } from '@/lib/icsExport';
 import { Filter, Loader2 } from 'lucide-react';
 import CompleteJobModal from '@/components/dashboard/CompleteJobModal';
+import type { AssignableDriver } from '@/lib/driverAssignments';
 
 type FilterType = 'all' | 'scheduled' | 'completed' | 'archived';
 type SortColumn = 'date' | 'address' | 'type' | 'truck' | 'cost' | 'action';
@@ -19,10 +20,11 @@ interface JobScheduleProps {
   jobs: any[] | null;
   trucks: Array<{ id: string; name: string; plate_number?: string | null }>;
   teamMembers?: Array<{ email: string; first_name?: string; last_name?: string; role: string }> | null;
+  assignableDrivers?: AssignableDriver[] | null;
   locale?: string;
 }
 
-export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }: JobScheduleProps) {
+export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrivers, locale = 'en' }: JobScheduleProps) {
   const router = useRouter();
   const translations = getTranslations(locale);
   const isEs = locale.toLowerCase().startsWith('es');
@@ -43,6 +45,7 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [editingDate, setEditingDate] = useState('');
   const [editingTruckId, setEditingTruckId] = useState('');
+  const [editingDriverKey, setEditingDriverKey] = useState('');
   const [editingSubcontractorId, setEditingSubcontractorId] = useState('');
   const [editingSubcontractorPayAmount, setEditingSubcontractorPayAmount] = useState('');
   const [editingIsRecurring, setEditingIsRecurring] = useState(false);
@@ -77,6 +80,7 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
     setEditingJobId(job.id);
     setEditingDate((job.scheduled_date || '').slice(0, 10));
     setEditingTruckId(job.truck_id || '');
+    setEditingDriverKey(job.assigned_driver_id || job.assigned_driver_email || '');
     setEditingSubcontractorId(job.subcontractor_id || '');
     setEditingSubcontractorPayAmount(job.subcontractor_pay_amount ? String(job.subcontractor_pay_amount) : '');
     const isRecurring = Boolean(job.is_recurring);
@@ -90,6 +94,7 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
     setEditingJobId(null);
     setEditingDate('');
     setEditingTruckId('');
+    setEditingDriverKey('');
     setEditingSubcontractorId('');
     setEditingSubcontractorPayAmount('');
     setEditingIsRecurring(false);
@@ -114,6 +119,7 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
       autoChargeEnabled: editingIsRecurring ? editingAutoChargeEnabled : false,
       subcontractorId: editingSubcontractorId || null,
       subcontractorPayAmount: parseFloat(editingSubcontractorPayAmount || '0'),
+      assignedDriverKey: editingDriverKey || null,
     });
 
     if (result?.error) {
@@ -132,10 +138,14 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
       ? jobsList.filter((job) => job.status !== 'archived')
       : filter === 'archived'
         ? jobsList.filter((job) => job.status === 'archived')
+      : filter === 'scheduled'
+        ? jobsList.filter((job) => job.status === 'scheduled' || job.status === 'dispatched')
       : jobsList.filter((job) => job.status === filter)
     : [];
 
-  const scheduledJobsCount = jobsList.filter((job) => job.status === 'scheduled').length;
+  const scheduledJobsCount = jobsList.filter(
+    (job) => job.status === 'scheduled' || job.status === 'dispatched'
+  ).length;
   const completedJobsCount = jobsList.filter((job) => job.status === 'completed').length;
   const unassignedJobsCount = jobsList.filter(
     (job) => job.status !== 'archived' && !job.truck_id
@@ -152,7 +162,7 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
     const getCost = (job: any) => Number.parseFloat(String(job.cost_amount || 0));
     const getDate = (job: any) => new Date(job.scheduled_date || 0).getTime();
     const getActionRank = (job: any) => {
-      if (job.status === 'scheduled') return 1;
+      if (job.status === 'scheduled' || job.status === 'dispatched') return 1;
       if (job.status === 'completed') return 2;
       if (job.status === 'archived') return 3;
       return 4;
@@ -237,7 +247,12 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
   };
 
   const calendarJobs = useMemo(
-    () => jobsList.filter((job) => (job.status === 'scheduled' || job.status === 'completed') && Boolean(toDateKey(job.scheduled_date))),
+    () =>
+      jobsList.filter(
+        (job) =>
+          (job.status === 'scheduled' || job.status === 'dispatched' || job.status === 'completed') &&
+          Boolean(toDateKey(job.scheduled_date))
+      ),
     [jobsList]
   );
 
@@ -418,6 +433,9 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
                   </button>
                 </th>
                 <th className="px-4 py-3">
+                  <span>{isEs ? 'Conductor' : 'Driver'}</span>
+                </th>
+                <th className="px-4 py-3">
                   <button type="button" onClick={() => handleSort('cost')} className="inline-flex items-center gap-1">
                     <span>{translations.dashboard.cost}</span>
                     {renderSortIndicator('cost')}
@@ -443,6 +461,16 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
                     {job.truck_id
                       ? (trucks.find((t) => t.id === job.truck_id)?.name ?? (isEs ? 'Sin asignar' : 'Unassigned'))
                       : (isEs ? 'Sin asignar' : 'Unassigned')}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-700">
+                    {job.assigned_driver_name || job.assigned_driver_email ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        {job.assigned_driver_name || job.assigned_driver_email}
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">{isEs ? 'Sin asignar' : 'Unassigned'}</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs font-bold text-slate-800 whitespace-nowrap">
                     ${Number(job.cost_amount || 0).toFixed(2)}
@@ -643,6 +671,26 @@ export default function JobSchedule({ jobs, trucks, teamMembers, locale = 'en' }
                   ))}
                 </select>
               </div>
+
+              {assignableDrivers && assignableDrivers.length > 0 && (
+                <div className="space-y-1">
+                  <label className="block text-slate-600 font-semibold">
+                    {isEs ? 'Conductor Asignado' : 'Assigned Driver'}
+                  </label>
+                  <select
+                    value={editingDriverKey}
+                    onChange={(event) => setEditingDriverKey(event.target.value)}
+                    className="w-full bg-white border border-gray-300 rounded-lg p-2.5 text-slate-900"
+                  >
+                    <option value="">{isEs ? 'Sin conductor...' : 'No driver assigned...'}</option>
+                    {assignableDrivers.map((driver) => (
+                      <option key={driver.key} value={driver.key}>
+                        {driver.name} ({driver.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {teamMembers && teamMembers.length > 0 && (
                 <div className="space-y-1">
