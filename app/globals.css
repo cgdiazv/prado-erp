@@ -86,6 +86,43 @@ body {
   height: 0;
 }
 
+/* Mobile Readability: Enlarge the smallest typography tiers on mobile viewports (< md) */
+@media (max-width: 767.98px) {
+  :root {
+    --text-xs: 0.8125rem; /* 13px (up from 12px) */
+    --text-xs--line-height: calc(1.125 / 0.8125);
+  }
+
+  .text-\[9px\] {
+    font-size: 0.6875rem; /* 11px (up from 9px) */
+  }
+
+  .text-\[10px\] {
+    font-size: 0.75rem; /* 12px (up from 10px) */
+  }
+
+  .text-\[11px\] {
+    font-size: 0.8125rem; /* 13px (up from 11px) */
+  }
+}
+
+/* Preserve sm: responsive text overrides between 640px and 767px */
+@media (min-width: 640px) and (max-width: 767.98px) {
+  .sm\:text-\[11px\] {
+    font-size: 0.8125rem;
+  }
+
+  .sm\:text-xs {
+    font-size: var(--text-xs);
+    line-height: var(--tw-leading, var(--text-xs--line-height));
+  }
+
+  .sm\:text-sm {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+}
+
 /* Prevent focus zoom on mobile form controls (Android and iOS). */
 @media screen and (max-width: 1024px) and (hover: none) and (pointer: coarse) {
   input,
