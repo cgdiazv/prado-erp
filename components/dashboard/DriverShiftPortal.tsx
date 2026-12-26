@@ -1201,26 +1201,9 @@ export default function DriverShiftPortal({
         aria-labelledby="tab-jobs"
         className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
       >
-        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-              <span>{isEs ? 'Trabajos Asignados' : 'Assigned Jobs'}</span>
-              {activeDriver && (
-                <span className="text-xs font-medium text-slate-500 font-mono">
-                  [{activeDriver.name}]
-                </span>
-              )}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {isEs
-                ? `${driverJobs.length} trabajo(s) asignado(s) a este conductor.`
-                : `${driverJobs.length} total job${driverJobs.length === 1 ? '' : 's'} assigned to this driver.`}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Filter Tabs */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+        <div className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+          {/* Filter Tabs */}
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab('all')}
@@ -1243,18 +1226,17 @@ export default function DriverShiftPortal({
               >
                 {isEs ? 'Pendientes' : 'Pending'} ({pendingJobs.length})
               </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('completed')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                  activeTab === 'completed'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {isEs ? 'Completados' : 'Done'} ({completedJobs.length})
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('completed')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                activeTab === 'completed'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {isEs ? 'Completados' : 'Done'} ({completedJobs.length})
+            </button>
           </div>
         </div>
 
@@ -1609,49 +1591,39 @@ export default function DriverShiftPortal({
           aria-labelledby="tab-shifts"
           className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
         >
-          <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                <span>{isEs ? 'Registro de Turnos' : 'Shift Log'}</span>
-                {activeDriver && (
-                  <span className="text-xs font-medium text-slate-500 font-mono">
-                    [{activeDriver.name}]
-                  </span>
-                )}
-              </h2>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-1">
-                <span>
-                  {isEs ? 'Horas totales:' : 'Total hours:'}{' '}
-                  <strong className="text-slate-900 font-mono">
-                    {formatDurationHuman(totalPeriodSeconds)}
-                  </strong>
-                </span>
-                <span className="text-slate-300">•</span>
-                <span>
-                  <strong className="text-slate-800">{filteredShiftEntries.length}</strong>{' '}
-                  {isEs
-                    ? filteredShiftEntries.length === 1
-                      ? 'turno'
-                      : 'turnos'
-                    : filteredShiftEntries.length === 1
-                    ? 'shift'
-                    : 'shifts'}
-                </span>
-                <span className="text-slate-300">•</span>
-                <span>
-                  <strong className="text-slate-800">{groupedTimesheetDays.length}</strong>{' '}
-                  {isEs
-                    ? groupedTimesheetDays.length === 1
-                      ? 'día'
-                      : 'días'
-                    : groupedTimesheetDays.length === 1
-                    ? 'day'
-                    : 'days'}
-                </span>
-              </div>
+          <div className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <span>
+                {isEs ? 'Horas totales:' : 'Total hours:'}{' '}
+                <strong className="text-slate-900 font-mono">
+                  {formatDurationHuman(totalPeriodSeconds)}
+                </strong>
+              </span>
+              <span className="text-slate-300">•</span>
+              <span>
+                <strong className="text-slate-800">{filteredShiftEntries.length}</strong>{' '}
+                {isEs
+                  ? filteredShiftEntries.length === 1
+                    ? 'turno'
+                    : 'turnos'
+                  : filteredShiftEntries.length === 1
+                  ? 'shift'
+                  : 'shifts'}
+              </span>
+              <span className="text-slate-300">•</span>
+              <span>
+                <strong className="text-slate-800">{groupedTimesheetDays.length}</strong>{' '}
+                {isEs
+                  ? groupedTimesheetDays.length === 1
+                    ? 'día'
+                    : 'días'
+                  : groupedTimesheetDays.length === 1
+                  ? 'day'
+                  : 'days'}
+              </span>
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start lg:self-auto">
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
               <button
                 type="button"
                 onClick={() => setTimesheetRange('week')}
