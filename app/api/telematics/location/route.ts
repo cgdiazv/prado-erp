@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabaseServer';
+import { createAdminClient } from '@/lib/supabaseAdmin';
 import { getUserOrganization } from '@/lib/organization';
 import { canUseLiveTracking } from '@/lib/subscriptionAccess';
+import { loadDriverShiftStates, type DriverShiftRecord } from '@/lib/driverAssignments';
 
 // In-memory cache for live telematics pings from mobile devices
 const liveTelematicsCache = new Map<string, {
@@ -20,6 +22,7 @@ export async function GET() {
     const { data: { user } } = await supabase.auth.getUser();
 
     let trucks: Array<{ id: string; name: string; plate_number?: string | null; status?: string | null }> = [];
+    let activeShiftByVehicleId = new Map<string, DriverShiftRecord>();
     let jobsByTruckId = new Map<string, Array<{ job_type: string; street_address?: string; latitude?: number | null; longitude?: number | null }>>();
 
     if (user) {
@@ -32,20 +35,34 @@ export async function GET() {
           );
         }
 
-        const { data: dbTrucks } = await supabase
-          .from('trucks')
-          .select('id, name, plate_number, status')
-          .eq('organization_id', org.id)
-          .eq('is_active', true);
+        const admin = createAdminClient();
+        const [{ data: dbTrucks }, shiftStates] = await Promise.all([
+          admin
+            .from('trucks')
+            .select('id, name, plate_number, status')
+            .eq('organization_id', org.id)
+            .eq('is_active', true),
+          loadDriverShiftStates(org.id),
+        ]);
 
-        if (dbTrucks && dbTrucks.length > 0) {
-          trucks = dbTrucks;
-          const truckIds = dbTrucks.map((t) => t.id);
+        Object.values(shiftStates || {}).forEach((shift) => {
+          if (shift?.isActive && shift.vehicleId) {
+            activeShiftByVehicleId.set(shift.vehicleId, shift);
+          }
+        });
 
-          const { data: dbJobs } = await supabase
+        // Only include vehicles that currently have an active clocked-in driver shift
+        const onShiftTrucks = (dbTrucks || []).filter((t) => activeShiftByVehicleId.has(t.id));
+
+        if (onShiftTrucks.length > 0) {
+          trucks = onShiftTrucks;
+          const truckIds = onShiftTrucks.map((t) => t.id);
+
+          const { data: dbJobs } = await admin
             .from('jobs')
-            .select('id, truck_id, job_type, properties(street_address, latitude, longitude)')
+            .select('id, truck_id, job_type, status, properties(street_address, latitude, longitude)')
             .in('truck_id', truckIds)
+            .not('status', 'in', '("completed","archived")')
             .order('scheduled_date', { ascending: true });
 
           if (dbJobs) {
@@ -66,29 +83,55 @@ export async function GET() {
     }
 
     const formattedVehicles = trucks.map((v) => {
+      const activeShift = activeShiftByVehicleId.get(v.id);
       const cached = liveTelematicsCache.get(v.id);
+      const hasValidLiveCoords =
+        cached &&
+        cached.status !== 'offline' &&
+        Number.isFinite(cached.lat) &&
+        Number.isFinite(cached.lng) &&
+        !(cached.lat === 0 && cached.lng === 0);
+
       const assignedJobs = jobsByTruckId.get(v.id) || [];
       const primaryJob = assignedJobs[0];
 
-      const lat = cached?.lat ?? (primaryJob?.latitude ? Number(primaryJob.latitude) : 0);
-      const lng = cached?.lng ?? (primaryJob?.longitude ? Number(primaryJob.longitude) : 0);
+      const lat = hasValidLiveCoords
+        ? cached.lat
+        : primaryJob?.latitude
+        ? Number(primaryJob.latitude)
+        : 0;
+      const lng = hasValidLiveCoords
+        ? cached.lng
+        : primaryJob?.longitude
+        ? Number(primaryJob.longitude)
+        : 0;
 
       const status: 'moving' | 'idle' | 'alert' | 'offline' =
-        cached?.status ?? (v.status === 'inactive' ? 'offline' : 'idle');
-      const speed = cached?.speed ?? 0;
-      const destination = cached?.destination ?? (primaryJob?.street_address ? `${primaryJob.job_type} - ${primaryJob.street_address}` : '');
-      const driver = cached?.driver ?? (v.plate_number ? `Unit ${v.plate_number}` : 'Unassigned');
+        cached && cached.status !== 'offline' ? cached.status : 'idle';
+      const speed = cached && cached.status !== 'offline' ? cached.speed : 0;
+      const cachedDestination =
+        cached && cached.status !== 'offline' && cached.destination && cached.destination !== 'Off Duty'
+          ? cached.destination
+          : '';
+      const destination =
+        cachedDestination ||
+        (primaryJob?.street_address ? `${primaryJob.job_type} - ${primaryJob.street_address}` : 'On Shift');
+      const driver =
+        activeShift?.driverName ||
+        (cached && cached.status !== 'offline' ? cached.driver : undefined) ||
+        activeShift?.driverEmail ||
+        'Active Driver';
 
       return {
         id: v.id,
-        name: v.name,
+        name: v.plate_number ? `${v.name} (${v.plate_number})` : v.name,
         driver,
         status,
         speed,
         destination,
         lat,
         lng,
-        updatedAt: cached?.updatedAt ?? new Date().toISOString(),
+        updatedAt: cached?.updatedAt ?? activeShift?.startedAt ?? new Date().toISOString(),
       };
     });
 
@@ -107,18 +150,16 @@ export async function POST(request: Request) {
     const targetId = vehicleId || 'truck-1';
 
     if (action === 'stop_streaming') {
-      const existing = liveTelematicsCache.get(targetId);
-      const updated = {
-        lat: existing?.lat ?? 0,
-        lng: existing?.lng ?? 0,
-        speed: 0,
-        status: 'offline' as const,
-        destination: 'Off Duty (Shift Ended)',
-        driver: driver || existing?.driver || 'Off Duty Driver',
-        updatedAt: new Date().toISOString(),
-      };
-      liveTelematicsCache.set(targetId, updated);
-      return NextResponse.json({ success: true, location: { id: targetId, ...updated } });
+      liveTelematicsCache.delete(targetId);
+      return NextResponse.json({
+        success: true,
+        location: {
+          id: targetId,
+          status: 'offline',
+          driver: driver || 'Off Duty Driver',
+          updatedAt: new Date().toISOString(),
+        },
+      });
     }
 
     if (action === 'assign_driver') {

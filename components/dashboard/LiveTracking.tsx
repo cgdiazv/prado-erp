@@ -36,6 +36,9 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
         const data = await res.json();
         if (data.vehicles && Array.isArray(data.vehicles)) {
           setVehicles(data.vehicles);
+          setSelectedVehicleId((prev) =>
+            prev && data.vehicles.some((v: Vehicle) => v.id === prev) ? prev : null
+          );
         }
       }
     } catch (err) {
@@ -139,8 +142,15 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
               ))}
             </div>
           ) : vehicles.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-400">
-              {isEs ? 'No se encontraron vehículos activos.' : 'No active vehicle telemetry found.'}
+            <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center">
+              <p className="text-sm font-semibold text-slate-700">
+                {isEs ? 'No hay vehículos activos en este momento' : 'No active vehicles right now'}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                {isEs
+                  ? 'Los vehículos aparecerán aquí cuando un conductor inicie turno en el Portal de Chofer.'
+                  : 'Vehicles appear here once a driver starts a shift in the Driver Portal.'}
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

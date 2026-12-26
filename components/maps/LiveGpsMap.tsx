@@ -194,7 +194,9 @@ export default function LiveGpsMap({
           const activeId = selectedVehicleIdRef.current;
           const currentVehicles = vehiclesRef.current;
           const targetVehicle = activeId
-            ? currentVehicles.find((v) => v.id === activeId)
+            ? currentVehicles.find(
+                (v) => v.id === activeId && Number.isFinite(v.lat) && Number.isFinite(v.lng) && !(v.lat === 0 && v.lng === 0)
+              )
             : null;
 
           if (targetVehicle) {
@@ -205,7 +207,11 @@ export default function LiveGpsMap({
             });
           } else if (currentVehicles.length > 0 && width > 180 && height > 180) {
             const bounds = new mapboxgl.LngLatBounds();
-            currentVehicles.forEach((v) => bounds.extend([v.lng, v.lat]));
+            currentVehicles.forEach((v) => {
+              if (Number.isFinite(v.lat) && Number.isFinite(v.lng) && !(v.lat === 0 && v.lng === 0)) {
+                bounds.extend([v.lng, v.lat]);
+              }
+            });
             if (!bounds.isEmpty()) {
               map.fitBounds(bounds, { padding: 80, maxZoom: 14, duration: 0 });
             }
@@ -232,6 +238,10 @@ export default function LiveGpsMap({
     const bounds = new mapboxgl.LngLatBounds();
 
     vehicles.forEach((vehicle) => {
+      if (!Number.isFinite(vehicle.lat) || !Number.isFinite(vehicle.lng) || (vehicle.lat === 0 && vehicle.lng === 0)) {
+        return;
+      }
+
       const markerElement = document.createElement("div");
       const isOffline = vehicle.status === "offline";
       const bgColor =
@@ -302,7 +312,9 @@ export default function LiveGpsMap({
     }
 
     const target = vehiclesRef.current.find((v) => v.id === selectedVehicleId);
-    if (!target) return;
+    if (!target || !Number.isFinite(target.lat) || !Number.isFinite(target.lng) || (target.lat === 0 && target.lng === 0)) {
+      return;
+    }
 
     map.flyTo({
       center: [target.lng, target.lat],
@@ -387,8 +399,12 @@ export default function LiveGpsMap({
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/50 ${className ?? ""}`}>
       <div className="absolute left-4 top-4 z-10 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-[11px] font-medium text-slate-600 backdrop-blur">
-        <span className="mr-1 inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-        {vehicles.length} vehicles tracked
+        <span
+          className={`mr-1.5 inline-flex h-1.5 w-1.5 rounded-full ${
+            vehicles.length > 0 ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
+          }`}
+        />
+        {vehicles.length} {vehicles.length === 1 ? "active vehicle" : "active vehicles"}
       </div>
       {routePlayback && routePlayback.points.length > 1 && (
         <div className="absolute right-4 top-4 z-10 flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-2 py-1 backdrop-blur shadow-sm shadow-slate-200/40">
