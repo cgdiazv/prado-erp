@@ -24,7 +24,7 @@ interface LiveTrackingProps {
 export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TrackingTabId>('map');
+  const [activeTab, setActiveTab] = useState<TrackingTabId>('active-vehicles');
   const [isLoading, setIsLoading] = useState(true);
 
   const isEs = locale.toLowerCase().startsWith('es');
@@ -56,12 +56,12 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
 
   const tabs: { id: TrackingTabId; label: string }[] = [
     {
-      id: 'map',
-      label: isEs ? 'Mapa' : 'Map',
-    },
-    {
       id: 'active-vehicles',
       label: `${isEs ? 'Vehículos Activos' : 'Active Vehicles'} (${vehicles.length})`,
+    },
+    {
+      id: 'map',
+      label: isEs ? 'Mapa' : 'Map',
     },
   ];
 
