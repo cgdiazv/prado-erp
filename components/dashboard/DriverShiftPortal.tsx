@@ -1592,37 +1592,6 @@ export default function DriverShiftPortal({
           className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
         >
           <div className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-              <span>
-                {isEs ? 'Horas totales:' : 'Total hours:'}{' '}
-                <strong className="text-slate-900 font-mono">
-                  {formatDurationHuman(totalPeriodSeconds)}
-                </strong>
-              </span>
-              <span className="text-slate-300">•</span>
-              <span>
-                <strong className="text-slate-800">{filteredShiftEntries.length}</strong>{' '}
-                {isEs
-                  ? filteredShiftEntries.length === 1
-                    ? 'turno'
-                    : 'turnos'
-                  : filteredShiftEntries.length === 1
-                  ? 'shift'
-                  : 'shifts'}
-              </span>
-              <span className="text-slate-300">•</span>
-              <span>
-                <strong className="text-slate-800">{groupedTimesheetDays.length}</strong>{' '}
-                {isEs
-                  ? groupedTimesheetDays.length === 1
-                    ? 'día'
-                    : 'días'
-                  : groupedTimesheetDays.length === 1
-                  ? 'day'
-                  : 'days'}
-              </span>
-            </div>
-
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
               <button
                 type="button"
@@ -1657,6 +1626,37 @@ export default function DriverShiftPortal({
               >
                 {isEs ? 'Todos' : 'All'}
               </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <span>
+                {isEs ? 'Horas totales:' : 'Total hours:'}{' '}
+                <strong className="text-slate-900 font-mono">
+                  {formatDurationHuman(totalPeriodSeconds)}
+                </strong>
+              </span>
+              <span className="text-slate-300">•</span>
+              <span>
+                <strong className="text-slate-800">{filteredShiftEntries.length}</strong>{' '}
+                {isEs
+                  ? filteredShiftEntries.length === 1
+                    ? 'turno'
+                    : 'turnos'
+                  : filteredShiftEntries.length === 1
+                  ? 'shift'
+                  : 'shifts'}
+              </span>
+              <span className="text-slate-300">•</span>
+              <span>
+                <strong className="text-slate-800">{groupedTimesheetDays.length}</strong>{' '}
+                {isEs
+                  ? groupedTimesheetDays.length === 1
+                    ? 'día'
+                    : 'días'
+                  : groupedTimesheetDays.length === 1
+                  ? 'day'
+                  : 'days'}
+              </span>
             </div>
           </div>
 
