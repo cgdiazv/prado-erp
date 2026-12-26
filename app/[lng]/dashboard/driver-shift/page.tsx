@@ -139,6 +139,7 @@ export default async function DriverShiftPage({
           initialShifts={initialShifts}
           currentDriverKey={currentDriverRecord.key}
           canManageDrivers={canManageDrivers}
+          isOwner={normalizedRole === 'owner'}
           locale={locale}
         />
       </div>

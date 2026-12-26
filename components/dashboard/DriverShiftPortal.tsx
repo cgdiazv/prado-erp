@@ -9,7 +9,6 @@ import {
   assignVehicleToDriverJobs,
   setDriverShiftState,
   updateJobStatusByDriver,
-  updateJobTruckAssignment,
 } from '@/app/actions';
 import type {
   AssignableDriver,
@@ -27,7 +26,6 @@ import {
   Navigation,
   Phone,
   Play,
-  Plus,
   RotateCcw,
   User,
   UserMinus,
@@ -81,6 +79,7 @@ interface DriverShiftPortalProps {
   initialShifts: Record<string, DriverShiftRecord>;
   currentDriverKey: string;
   canManageDrivers: boolean;
+  isOwner?: boolean;
   locale?: string;
 }
 
@@ -392,6 +391,7 @@ export default function DriverShiftPortal({
   initialShifts,
   currentDriverKey,
   canManageDrivers,
+  isOwner = false,
   locale = 'en',
 }: DriverShiftPortalProps) {
   const router = useRouter();
@@ -414,7 +414,7 @@ export default function DriverShiftPortal({
   }, [initialVehicleLocks]);
 
   const [selectedDriverKey, setSelectedDriverKey] = useState<string>(() => {
-    if (!canManageDrivers) return currentDriverKey;
+    if (!isOwner) return currentDriverKey;
     if (drivers.some((d) => d.key === currentDriverKey)) return currentDriverKey;
     return drivers[0]?.key || currentDriverKey;
   });
@@ -437,8 +437,6 @@ export default function DriverShiftPortal({
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [updatingJobId, setUpdatingJobId] = useState<string | null>(null);
   const [completingJob, setCompletingJob] = useState<ShiftJob | null>(null);
-  const [assigningJobId, setAssigningJobId] = useState<string>('');
-  const [isAssigning, setIsAssigning] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'completed'>('all');
 
   const watchIdRef = useRef<number | null>(null);
@@ -532,18 +530,6 @@ export default function DriverShiftPortal({
     if (activeTab === 'completed') return completedJobs;
     return driverJobs;
   }, [activeTab, driverJobs, pendingJobs, completedJobs]);
-
-  // Open jobs not yet assigned to this driver or their selected vehicle (for manager quick-assign)
-  const assignableOpenJobs = useMemo(() => {
-    if (!canManageDrivers) return [];
-    return jobs.filter((j) => {
-      if (j.status === 'completed') return false;
-      if (matchesDriver(activeDriver, j)) return false;
-      const hasAssignedDriver = Boolean(j.assigned_driver_id || j.assigned_driver_email);
-      if (selectedVehicleId && j.truck_id === selectedVehicleId && !hasAssignedDriver) return false;
-      return true;
-    });
-  }, [canManageDrivers, jobs, activeDriver, selectedVehicleId]);
 
   // Telematics GPS ping keyed by driver
   const sendTelematicsPing = async (lat: number, lng: number, speed = 0) => {
@@ -814,44 +800,6 @@ export default function DriverShiftPortal({
     }
   };
 
-  // Assign an open job to the selected driver
-  const handleQuickAssignJob = async () => {
-    if (!assigningJobId || !activeDriver || isAssigning) return;
-    setIsAssigning(true);
-    try {
-      const res = await assignDriverToJob(assigningJobId, activeDriver.key);
-      if (res?.error) {
-        alert(res.error);
-        return;
-      }
-      // If the driver already selected a vehicle, also assign that vehicle to the newly assigned job
-      let appliedTruckId: string | undefined;
-      if (selectedVehicleId) {
-        const vehRes = await updateJobTruckAssignment(assigningJobId, selectedVehicleId);
-        if (!vehRes?.error) {
-          appliedTruckId = selectedVehicleId;
-        }
-      }
-      setJobs((prev) =>
-        prev.map((j) =>
-          j.id === assigningJobId
-            ? {
-                ...j,
-                assigned_driver_id: activeDriver.userId,
-                assigned_driver_email: activeDriver.email,
-                assigned_driver_name: activeDriver.name,
-                ...(appliedTruckId !== undefined ? { truck_id: appliedTruckId } : {}),
-              }
-            : j
-        )
-      );
-      setAssigningJobId('');
-      router.refresh();
-    } finally {
-      setIsAssigning(false);
-    }
-  };
-
   // Unassign a job from the selected driver
   const handleUnassignJob = async (jobId: string) => {
     setUpdatingJobId(jobId);
@@ -894,8 +842,27 @@ export default function DriverShiftPortal({
           </p>
         </div>
 
-        {/* Shift Action Controls: Vehicle Selector + Start/End Shift */}
+        {/* Shift Action Controls: Owner Driver Selector + Vehicle Selector + Start/End Shift */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
+          {isOwner && drivers.length > 1 && (
+            <div className="relative inline-flex items-center w-full sm:w-auto">
+              <User className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+              <select
+                value={selectedDriverKey}
+                onChange={(e) => setSelectedDriverKey(e.target.value)}
+                aria-label={isEs ? 'Seleccionar conductor' : 'Select driver'}
+                title={isEs ? 'Seleccionar conductor' : 'Select driver'}
+                className="w-full sm:w-auto pl-8 pr-7 py-2 sm:py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-white hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-700 shadow-2xs cursor-pointer sm:max-w-[230px]"
+              >
+                {drivers.map((driver) => (
+                  <option key={driver.key} value={driver.key}>
+                    {driver.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="relative inline-flex items-center w-full sm:w-auto">
             <Car className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <select
@@ -987,159 +954,6 @@ export default function DriverShiftPortal({
         </div>
       </div>
 
-      {/* Driver, Shift Status & Live GPS Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Driver Card */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-              {isEs ? 'Conductor' : 'Driver'}
-            </label>
-            {activeDriver && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-[5px] border border-slate-200 capitalize">
-                <User className="w-3 h-3 text-slate-400" />
-                {activeDriver.role}
-              </span>
-            )}
-          </div>
-
-          {canManageDrivers && drivers.length > 1 ? (
-            <select
-              value={selectedDriverKey}
-              onChange={(e) => setSelectedDriverKey(e.target.value)}
-              className="w-full text-sm font-semibold border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 cursor-pointer"
-            >
-              {drivers.map((driver) => (
-                <option key={driver.key} value={driver.key}>
-                  {driver.name} ({driver.email})
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-              <p className="text-sm font-semibold text-slate-900 truncate">
-                {activeDriver?.name || '—'}
-              </p>
-              {activeDriver?.email && activeDriver.email !== activeDriver.name && (
-                <p className="text-[11px] text-slate-500 truncate">{activeDriver.email}</p>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Shift Status Card */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              {isEs ? 'Estado del Turno' : 'Shift Status'}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-[5px] ${
-                isShiftActive
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : 'bg-slate-100 text-slate-600 border border-slate-200'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isShiftActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-                }`}
-              />
-              {isShiftActive
-                ? isEs
-                  ? 'En Turno'
-                  : 'On Shift'
-                : isEs
-                ? 'Fuera de Turno'
-                : 'Off Duty'}
-            </span>
-          </div>
-
-          <div className="mt-2.5 text-xs text-slate-500 flex items-center justify-between">
-            {isShiftActive ? (
-              <>
-                <span>
-                  {isEs ? 'Iniciado:' : 'Clocked in:'} {formatClockTime(shiftStartTime, isEs)}
-                </span>
-                <span className="font-mono font-semibold text-slate-800">
-                  {formatTimer(elapsedSeconds)}
-                </span>
-              </>
-            ) : activeShift?.endedAt ? (
-              <span>
-                {isEs ? 'Último turno finalizado:' : 'Last shift ended:'}{' '}
-                {formatClockTime(activeShift.endedAt, isEs)}
-              </span>
-            ) : (
-              <span>
-                {isEs
-                  ? 'Presiona Iniciar Turno para registrar entrada'
-                  : 'Click Start Shift to clock in'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Live GPS Broadcast Card */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              {isEs ? 'Transmisión GPS' : 'Live GPS Broadcast'}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-[5px] ${
-                isGpsStreaming
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : 'bg-slate-100 text-slate-600 border border-slate-200'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isGpsStreaming ? 'bg-emerald-500' : 'bg-slate-400'
-                }`}
-              />
-              {isGpsStreaming
-                ? isEs
-                  ? 'Activo'
-                  : 'Broadcasting'
-                : isEs
-                ? 'En espera'
-                : 'Standby'}
-            </span>
-          </div>
-
-          <div className="mt-2.5 text-xs text-slate-500 flex items-center justify-between">
-            <span>
-              {lastPingTime
-                ? `${isEs ? 'Último ping:' : 'Last ping:'} ${lastPingTime}`
-                : isEs
-                ? 'Esperando inicio de turno'
-                : 'Awaiting clock-in'}
-            </span>
-            {isShiftActive && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (typeof navigator !== 'undefined' && navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition((pos) => {
-                      sendTelematicsPing(
-                        pos.coords.latitude,
-                        pos.coords.longitude,
-                        pos.coords.speed || 0
-                      );
-                    });
-                  }
-                }}
-                className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 underline cursor-pointer"
-              >
-                {isEs ? 'Enviar Ping' : 'Ping GPS'}
-              </button>
-            )}
-          </div>
-          {gpsError && <p className="text-[10px] text-rose-500 mt-1">{gpsError}</p>}
-        </div>
-      </div>
-
       {/* Assigned Jobs Table Card */}
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100">
@@ -1160,43 +974,6 @@ export default function DriverShiftPortal({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Quick Assign Job control for managers / owners */}
-            {canManageDrivers && assignableOpenJobs.length > 0 && activeDriver && (
-              <div className="flex items-center gap-1.5">
-                <select
-                  value={assigningJobId}
-                  onChange={(e) => setAssigningJobId(e.target.value)}
-                  className="text-xs font-medium border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-w-[230px]"
-                >
-                  <option value="">
-                    {isEs ? '+ Asignar trabajo...' : '+ Select job to assign...'}
-                  </option>
-                  {assignableOpenJobs.map((job) => {
-                    const cust = job.properties?.customers;
-                    const custLabel =
-                      cust?.company_name ||
-                      `${cust?.first_name || ''} ${cust?.last_name || ''}`.trim() ||
-                      job.properties?.street_address ||
-                      'Job';
-                    return (
-                      <option key={job.id} value={job.id}>
-                        {job.job_type} — {custLabel} ({formatScheduledDate(job.scheduled_date, isEs)})
-                      </option>
-                    );
-                  })}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleQuickAssignJob}
-                  disabled={!assigningJobId || isAssigning}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition disabled:opacity-40 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  {isEs ? 'Asignar' : 'Assign'}
-                </button>
-              </div>
-            )}
-
             {/* Filter Tabs */}
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
               <button
