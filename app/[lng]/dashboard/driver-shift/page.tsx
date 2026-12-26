@@ -12,6 +12,7 @@ import {
   enrichJobsWithDriverAssignments,
   getAssignableDrivers,
   getDriverKey,
+  loadDriverShiftHistory,
   loadDriverShiftStates,
   normalizeDriverEmail,
 } from '@/lib/driverAssignments';
@@ -53,9 +54,10 @@ export default async function DriverShiftPage({
   // Use admin client strictly scoped to org.id so drivers and managers both read their jobs reliably
   const admin = createAdminClient();
 
-  const [drivers, initialShifts, customersRes, vehiclesRes] = await Promise.all([
+  const [drivers, initialShifts, initialShiftHistoryRaw, customersRes, vehiclesRes] = await Promise.all([
     getAssignableDrivers(org.id),
     loadDriverShiftStates(org.id),
+    loadDriverShiftHistory(org.id),
     admin.from('customers').select('id').eq('organization_id', org.id),
     admin
       .from('trucks')
@@ -128,6 +130,15 @@ export default async function DriverShiftPage({
         );
       });
 
+  const visibleShiftHistory = canManageDrivers
+    ? initialShiftHistoryRaw
+    : initialShiftHistoryRaw.filter(
+        (entry) =>
+          entry.driverKey === currentDriverRecord.key ||
+          (currentDriverRecord.userId && entry.driverUserId === currentDriverRecord.userId) ||
+          (currentDriverRecord.email && entry.driverEmail === currentDriverRecord.email)
+      );
+
   return (
     <main className="flex-1 overflow-y-auto">
       <div className="w-full px-6 md:px-10 pt-10 pb-8 text-left">
@@ -137,6 +148,7 @@ export default async function DriverShiftPage({
           initialVehicleLocks={initialVehicleLocks}
           jobs={visibleJobs as any}
           initialShifts={initialShifts}
+          initialShiftHistory={visibleShiftHistory}
           currentDriverKey={currentDriverRecord.key}
           canManageDrivers={canManageDrivers}
           isOwner={normalizedRole === 'owner'}

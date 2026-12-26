@@ -28,6 +28,18 @@ export interface DriverShiftRecord {
   endedAt: string | null;
 }
 
+export interface DriverShiftLogEntry {
+  id: string;
+  driverKey: string;
+  driverUserId: string | null;
+  driverEmail: string;
+  driverName: string;
+  vehicleId: string | null;
+  status: 'active' | 'ended';
+  startedAt: string;
+  endedAt: string | null;
+}
+
 export interface VehicleLockInfo {
   vehicleId: string;
   driverKey: string;
@@ -533,6 +545,93 @@ export async function loadDriverShiftStates(organizationId: string): Promise<Rec
   return raw as Record<string, DriverShiftRecord>;
 }
 
+function buildSeededShiftHistoryFromMap(
+  shiftsMap: Record<string, DriverShiftRecord>
+): DriverShiftLogEntry[] {
+  const entries: DriverShiftLogEntry[] = [];
+  Object.values(shiftsMap || {}).forEach((shift) => {
+    if (!shift?.startedAt) return;
+    const key = shift.driverKey || getDriverKey(shift.driverUserId, shift.driverEmail);
+    entries.push({
+      id: `seed_${key}_${shift.startedAt}`,
+      driverKey: key,
+      driverUserId: shift.driverUserId || null,
+      driverEmail: normalizeDriverEmail(shift.driverEmail),
+      driverName: shift.driverName || shift.driverEmail || 'Driver',
+      vehicleId: shift.vehicleId || null,
+      status: shift.isActive && !shift.endedAt ? 'active' : 'ended',
+      startedAt: shift.startedAt,
+      endedAt: shift.endedAt || null,
+    });
+  });
+  entries.sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+  return entries;
+}
+
+/**
+ * Loads full shift history (timesheet log) for the organization, newest first.
+ * Reads from `driver_shifts` when available, falling back to `audit_logs` metadata.history.
+ */
+export async function loadDriverShiftHistory(
+  organizationId: string
+): Promise<DriverShiftLogEntry[]> {
+  const admin = createAdminClient();
+
+  const { data, error } = await admin
+    .from('driver_shifts')
+    .select('id, driver_user_id, driver_email, driver_name, vehicle_id, status, started_at, ended_at')
+    .eq('organization_id', organizationId)
+    .order('started_at', { ascending: false })
+    .limit(500);
+
+  if (!error && Array.isArray(data)) {
+    return data
+      .filter((row) => Boolean(row.started_at))
+      .map((row) => {
+        const key = getDriverKey(row.driver_user_id, row.driver_email);
+        return {
+          id: String(row.id),
+          driverKey: key,
+          driverUserId: row.driver_user_id || null,
+          driverEmail: normalizeDriverEmail(row.driver_email),
+          driverName: row.driver_name || row.driver_email || 'Driver',
+          vehicleId: (row as any).vehicle_id || null,
+          status: row.status === 'active' && !row.ended_at ? 'active' : 'ended',
+          startedAt: row.started_at,
+          endedAt: row.ended_at || null,
+        };
+      });
+  }
+
+  if (error && !isMissingTableError(error, 'driver_shifts')) {
+    console.warn('[loadDriverShiftHistory] Error:', error.message);
+    return [];
+  }
+
+  // Fallback from audit_logs
+  const { data: auditRow } = await admin
+    .from('audit_logs')
+    .select('metadata')
+    .eq('organization_id', organizationId)
+    .eq('event_type', DRIVER_SHIFTS_EVENT_TYPE)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const meta = (auditRow?.metadata as any) || {};
+  if (Array.isArray(meta.history) && meta.history.length > 0) {
+    return (meta.history as DriverShiftLogEntry[])
+      .filter((entry) => Boolean(entry?.startedAt))
+      .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+  }
+
+  if (meta.shifts && typeof meta.shifts === 'object') {
+    return buildSeededShiftHistoryFromMap(meta.shifts as Record<string, DriverShiftRecord>);
+  }
+
+  return [];
+}
+
 /**
  * Persists Start Shift or End Shift for a driver.
  */
@@ -633,6 +732,11 @@ export async function saveDriverShiftAction(
       ? { ...((existing.metadata as any).shifts as Record<string, DriverShiftRecord>) }
       : {};
 
+  const existingHistoryRaw = (existing?.metadata as any)?.history;
+  const currentHistory: DriverShiftLogEntry[] = Array.isArray(existingHistoryRaw)
+    ? [...(existingHistoryRaw as DriverShiftLogEntry[])]
+    : buildSeededShiftHistoryFromMap(currentShifts);
+
   const prevShift = currentShifts[driverKey];
   const nextShift: DriverShiftRecord =
     action === 'start'
@@ -659,7 +763,64 @@ export async function saveDriverShiftAction(
 
   currentShifts[driverKey] = nextShift;
 
-  const payload = { shifts: currentShifts, updated_at: nowIso };
+  const matchesHistoryDriver = (entry: DriverShiftLogEntry) =>
+    entry.driverKey === driverKey ||
+    (Boolean(driver.userId) && entry.driverUserId === driver.userId) ||
+    (Boolean(email) && normalizeDriverEmail(entry.driverEmail) === email);
+
+  if (action === 'start') {
+    // Close any open entries for this driver first
+    for (let i = 0; i < currentHistory.length; i++) {
+      if (matchesHistoryDriver(currentHistory[i]) && currentHistory[i].status === 'active') {
+        currentHistory[i] = {
+          ...currentHistory[i],
+          status: 'ended',
+          endedAt: currentHistory[i].endedAt || nowIso,
+        };
+      }
+    }
+    currentHistory.unshift({
+      id: `shift_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      driverKey,
+      driverUserId: driver.userId,
+      driverEmail: email,
+      driverName: driver.name,
+      vehicleId: vehicleId || null,
+      status: 'active',
+      startedAt: nowIso,
+      endedAt: null,
+    });
+  } else {
+    let closedExisting = false;
+    for (let i = 0; i < currentHistory.length; i++) {
+      if (matchesHistoryDriver(currentHistory[i]) && currentHistory[i].status === 'active') {
+        currentHistory[i] = {
+          ...currentHistory[i],
+          status: 'ended',
+          endedAt: nowIso,
+        };
+        closedExisting = true;
+        break;
+      }
+    }
+    if (!closedExisting && prevShift?.startedAt) {
+      currentHistory.unshift({
+        id: `shift_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        driverKey,
+        driverUserId: driver.userId,
+        driverEmail: email,
+        driverName: driver.name,
+        vehicleId: prevShift.vehicleId || null,
+        status: 'ended',
+        startedAt: prevShift.startedAt,
+        endedAt: nowIso,
+      });
+    }
+  }
+
+  const trimmedHistory = currentHistory.slice(0, 500);
+
+  const payload = { shifts: currentShifts, history: trimmedHistory, updated_at: nowIso };
   if (existing?.id) {
     await admin
       .from('audit_logs')

@@ -12,6 +12,7 @@ import {
 } from '@/app/actions';
 import type {
   AssignableDriver,
+  DriverShiftLogEntry,
   DriverShiftRecord,
   VehicleLockInfo,
 } from '@/lib/driverAssignments';
@@ -77,6 +78,7 @@ interface DriverShiftPortalProps {
   initialVehicleLocks: Record<string, VehicleLockInfo>;
   jobs: ShiftJob[];
   initialShifts: Record<string, DriverShiftRecord>;
+  initialShiftHistory?: DriverShiftLogEntry[];
   currentDriverKey: string;
   canManageDrivers: boolean;
   isOwner?: boolean;
@@ -135,6 +137,79 @@ function formatTimer(totalSeconds: number): string {
   return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds
     .toString()
     .padStart(2, '0')}`;
+}
+
+function formatDurationHuman(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  if (hours > 0) {
+    return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
+  }
+  if (minutes > 0) {
+    return `${minutes}m`;
+  }
+  return safeSeconds > 0 ? '< 1m' : '0m';
+}
+
+function getLocalDateKey(isoStr: string): string {
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return isoStr.slice(0, 10);
+  const year = dt.getFullYear();
+  const month = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatTimesheetDateHeader(
+  dateKey: string,
+  isEs: boolean
+): { label: string; isToday: boolean; isYesterday: boolean } {
+  const parts = dateKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return { label: dateKey, isToday: false, isYesterday: false };
+  }
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const todayKey = getLocalDateKey(now.toISOString());
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterdayKey = getLocalDateKey(yesterday.toISOString());
+
+  const label = dt.toLocaleDateString(isEs ? 'es-ES' : 'en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+  return {
+    label,
+    isToday: dateKey === todayKey,
+    isYesterday: dateKey === yesterdayKey,
+  };
+}
+
+function matchesShiftEntryDriver(
+  entry: DriverShiftLogEntry,
+  driver: AssignableDriver | undefined
+): boolean {
+  if (!driver) return false;
+  if (driver.userId && entry.driverUserId && driver.userId === entry.driverUserId) return true;
+  const driverEmail = (driver.email || '').trim().toLowerCase();
+  const entryEmail = (entry.driverEmail || '').trim().toLowerCase();
+  if (driverEmail && entryEmail && driverEmail === entryEmail) return true;
+  return Boolean(driver.key && entry.driverKey && driver.key === entry.driverKey);
+}
+
+function getShiftDurationSeconds(entry: DriverShiftLogEntry, nowMs: number): number {
+  const startMs = new Date(entry.startedAt).getTime();
+  if (Number.isNaN(startMs)) return 0;
+  if (entry.status === 'active' && !entry.endedAt) {
+    return Math.max(0, Math.floor((nowMs - startMs) / 1000));
+  }
+  const endMs = entry.endedAt ? new Date(entry.endedAt).getTime() : startMs;
+  if (Number.isNaN(endMs)) return 0;
+  return Math.max(0, Math.floor((endMs - startMs) / 1000));
 }
 
 function formatJobDisplayNotes(notes?: string | null): string | null {
@@ -389,6 +464,7 @@ export default function DriverShiftPortal({
   initialVehicleLocks,
   jobs: initialJobs,
   initialShifts,
+  initialShiftHistory = [],
   currentDriverKey,
   canManageDrivers,
   isOwner = false,
@@ -399,6 +475,7 @@ export default function DriverShiftPortal({
 
   const [jobs, setJobs] = useState<ShiftJob[]>(initialJobs);
   const [shifts, setShifts] = useState<Record<string, DriverShiftRecord>>(initialShifts);
+  const [shiftHistory, setShiftHistory] = useState<DriverShiftLogEntry[]>(initialShiftHistory);
   const [vehicleLocks, setVehicleLocks] = useState<Record<string, VehicleLockInfo>>(initialVehicleLocks);
 
   useEffect(() => {
@@ -408,6 +485,10 @@ export default function DriverShiftPortal({
   useEffect(() => {
     setShifts(initialShifts);
   }, [initialShifts]);
+
+  useEffect(() => {
+    setShiftHistory(initialShiftHistory);
+  }, [initialShiftHistory]);
 
   useEffect(() => {
     setVehicleLocks(initialVehicleLocks);
@@ -437,7 +518,10 @@ export default function DriverShiftPortal({
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [updatingJobId, setUpdatingJobId] = useState<string | null>(null);
   const [completingJob, setCompletingJob] = useState<ShiftJob | null>(null);
+  const [portalTab, setPortalTab] = useState<'jobs' | 'shifts'>('jobs');
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'completed'>('all');
+  const [timesheetRange, setTimesheetRange] = useState<'week' | 'month' | 'all'>('all');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const watchIdRef = useRef<number | null>(null);
 
@@ -531,6 +615,87 @@ export default function DriverShiftPortal({
     return driverJobs;
   }, [activeTab, driverJobs, pendingJobs, completedJobs]);
 
+  const vehicleLabelById = useMemo(() => {
+    const map = new Map<string, string>();
+    vehicles.forEach((v) => {
+      map.set(v.id, `${v.name}${v.plate_number ? ` (${v.plate_number})` : ''}`);
+    });
+    return map;
+  }, [vehicles]);
+
+  const driverShiftEntries = useMemo(() => {
+    return shiftHistory
+      .filter((entry) => matchesShiftEntryDriver(entry, activeDriver))
+      .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
+  }, [shiftHistory, activeDriver]);
+
+  const hasActiveLogEntry = useMemo(
+    () => driverShiftEntries.some((entry) => entry.status === 'active' && !entry.endedAt),
+    [driverShiftEntries]
+  );
+
+  // Keep live clock ticking when viewing an active shift in the Shift Log tab
+  useEffect(() => {
+    if (!hasActiveLogEntry) return;
+    setNowMs(Date.now());
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [hasActiveLogEntry]);
+
+  const filteredShiftEntries = useMemo(() => {
+    if (timesheetRange === 'all') return driverShiftEntries;
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let cutoffMs = 0;
+
+    if (timesheetRange === 'week') {
+      const dayOfWeek = startOfToday.getDay(); // 0 = Sun
+      const weekStart = new Date(startOfToday);
+      weekStart.setDate(startOfToday.getDate() - dayOfWeek);
+      cutoffMs = weekStart.getTime();
+    } else if (timesheetRange === 'month') {
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      cutoffMs = monthStart.getTime();
+    }
+
+    return driverShiftEntries.filter((entry) => {
+      const startedMs = new Date(entry.startedAt).getTime();
+      return !Number.isNaN(startedMs) && startedMs >= cutoffMs;
+    });
+  }, [driverShiftEntries, timesheetRange]);
+
+  const groupedTimesheetDays = useMemo(() => {
+    const groups = new Map<string, DriverShiftLogEntry[]>();
+    filteredShiftEntries.forEach((entry) => {
+      const dateKey = getLocalDateKey(entry.startedAt);
+      const list = groups.get(dateKey) || [];
+      list.push(entry);
+      groups.set(dateKey, list);
+    });
+
+    return Array.from(groups.entries())
+      .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
+      .map(([dateKey, entries]) => {
+        const totalSeconds = entries.reduce(
+          (sum, entry) => sum + getShiftDurationSeconds(entry, nowMs),
+          0
+        );
+        return {
+          dateKey,
+          entries,
+          totalSeconds,
+          hasActive: entries.some((entry) => entry.status === 'active' && !entry.endedAt),
+        };
+      });
+  }, [filteredShiftEntries, nowMs]);
+
+  const totalPeriodSeconds = useMemo(
+    () => groupedTimesheetDays.reduce((sum, day) => sum + day.totalSeconds, 0),
+    [groupedTimesheetDays]
+  );
+
   // Telematics GPS ping keyed by driver
   const sendTelematicsPing = async (lat: number, lng: number, speed = 0) => {
     if (!activeDriver) return;
@@ -589,6 +754,9 @@ export default function DriverShiftPortal({
       if (res?.vehicleLocks) {
         setVehicleLocks(res.vehicleLocks);
       }
+      if (res?.shiftHistory) {
+        setShiftHistory(res.shiftHistory);
+      }
       setIsGpsStreaming(true);
 
       if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
@@ -623,6 +791,9 @@ export default function DriverShiftPortal({
       }
       if (res?.vehicleLocks) {
         setVehicleLocks(res.vehicleLocks);
+      }
+      if (res?.shiftHistory) {
+        setShiftHistory(res.shiftHistory);
       }
       setSelectedVehicleId('');
       if (typeof window !== 'undefined') {
@@ -773,6 +944,9 @@ export default function DriverShiftPortal({
       }
       if ('vehicleLocks' in res && res.vehicleLocks) {
         setVehicleLocks(res.vehicleLocks);
+      }
+      if ('shiftHistory' in res && res.shiftHistory) {
+        setShiftHistory(res.shiftHistory);
       }
 
       setJobs((prev) =>
@@ -954,8 +1128,79 @@ export default function DriverShiftPortal({
         </div>
       </div>
 
-      {/* Assigned Jobs Table Card */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+      {/* Horizontal Tabs Navigation */}
+      <div className="border-b border-slate-200">
+        <nav
+          className="flex items-center space-x-8 -mb-px overflow-x-auto no-scrollbar"
+          role="tablist"
+          aria-label={isEs ? 'Pestañas del portal de conductor' : 'Driver portal tabs'}
+        >
+          <button
+            id="tab-jobs"
+            role="tab"
+            type="button"
+            aria-selected={portalTab === 'jobs'}
+            aria-controls="tabpanel-jobs"
+            onClick={() => setPortalTab('jobs')}
+            className={`whitespace-nowrap pb-3 pt-1 px-1 text-sm transition-all border-b-[3px] cursor-pointer inline-flex items-center gap-2 ${
+              portalTab === 'jobs'
+                ? 'border-emerald-600 text-slate-900 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 font-medium'
+            }`}
+          >
+            <span>{isEs ? 'Trabajos Asignados' : 'Assigned Jobs'}</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                portalTab === 'jobs'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {driverJobs.length}
+            </span>
+          </button>
+
+          <button
+            id="tab-shifts"
+            role="tab"
+            type="button"
+            aria-selected={portalTab === 'shifts'}
+            aria-controls="tabpanel-shifts"
+            onClick={() => setPortalTab('shifts')}
+            className={`whitespace-nowrap pb-3 pt-1 px-1 text-sm transition-all border-b-[3px] cursor-pointer inline-flex items-center gap-2 ${
+              portalTab === 'shifts'
+                ? 'border-emerald-600 text-slate-900 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 font-medium'
+            }`}
+          >
+            <span>{isEs ? 'Registro de Turnos' : 'Shift Log'}</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                portalTab === 'shifts'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {driverShiftEntries.length}
+            </span>
+            {hasActiveLogEntry && (
+              <span
+                className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"
+                title={isEs ? 'Turno activo' : 'Active shift'}
+              />
+            )}
+          </button>
+        </nav>
+      </div>
+
+      {/* TAB 1: Assigned Jobs */}
+      {portalTab === 'jobs' && (
+      <div
+        id="tabpanel-jobs"
+        role="tabpanel"
+        aria-labelledby="tab-jobs"
+        className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
+      >
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100">
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
@@ -1354,6 +1599,294 @@ export default function DriverShiftPortal({
           </>
         )}
       </div>
+      )}
+
+      {/* TAB 2: Shift Log (Timesheet by Date) */}
+      {portalTab === 'shifts' && (
+        <div
+          id="tabpanel-shifts"
+          role="tabpanel"
+          aria-labelledby="tab-shifts"
+          className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
+        >
+          <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2 flex-wrap">
+                <span>{isEs ? 'Registro de Turnos' : 'Shift Log'}</span>
+                {activeDriver && (
+                  <span className="text-xs font-medium text-slate-500 font-mono">
+                    [{activeDriver.name}]
+                  </span>
+                )}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-1">
+                <span>
+                  {isEs ? 'Horas totales:' : 'Total hours:'}{' '}
+                  <strong className="text-slate-900 font-mono">
+                    {formatDurationHuman(totalPeriodSeconds)}
+                  </strong>
+                </span>
+                <span className="text-slate-300">•</span>
+                <span>
+                  <strong className="text-slate-800">{filteredShiftEntries.length}</strong>{' '}
+                  {isEs
+                    ? filteredShiftEntries.length === 1
+                      ? 'turno'
+                      : 'turnos'
+                    : filteredShiftEntries.length === 1
+                    ? 'shift'
+                    : 'shifts'}
+                </span>
+                <span className="text-slate-300">•</span>
+                <span>
+                  <strong className="text-slate-800">{groupedTimesheetDays.length}</strong>{' '}
+                  {isEs
+                    ? groupedTimesheetDays.length === 1
+                      ? 'día'
+                      : 'días'
+                    : groupedTimesheetDays.length === 1
+                    ? 'day'
+                    : 'days'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start lg:self-auto">
+              <button
+                type="button"
+                onClick={() => setTimesheetRange('week')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                  timesheetRange === 'week'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {isEs ? 'Esta Semana' : 'This Week'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimesheetRange('month')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                  timesheetRange === 'month'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {isEs ? 'Este Mes' : 'This Month'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimesheetRange('all')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                  timesheetRange === 'all'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {isEs ? 'Todos' : 'All'}
+              </button>
+            </div>
+          </div>
+
+          {groupedTimesheetDays.length === 0 ? (
+            <div className="p-6">
+              <div className="text-center py-12 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <Clock className="w-9 h-9 text-slate-300 mx-auto mb-2.5" />
+                <h3 className="text-sm font-semibold text-slate-700">
+                  {isEs ? 'Sin turnos registrados' : 'No shifts logged yet'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                  {timesheetRange === 'all'
+                    ? isEs
+                      ? 'Usa "Iniciar Turno" para comenzar a registrar tus horas trabajadas por fecha.'
+                      : 'Click "Start Shift" to begin tracking your hours by date.'
+                    : isEs
+                    ? 'No hay turnos registrados en el período seleccionado.'
+                    : 'No shifts were recorded during the selected period.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-200">
+              {groupedTimesheetDays.map((day) => {
+                const { label: dateLabel, isToday, isYesterday } = formatTimesheetDateHeader(
+                  day.dateKey,
+                  isEs
+                );
+
+                return (
+                  <div key={day.dateKey} className="bg-white">
+                    {/* Date Group Header */}
+                    <div className="px-5 py-3 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="text-xs font-bold text-slate-800">{dateLabel}</span>
+                        {isToday && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            {isEs ? 'Hoy' : 'Today'}
+                          </span>
+                        )}
+                        {isYesterday && (
+                          <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600">
+                            {isEs ? 'Ayer' : 'Yesterday'}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-slate-400 font-medium">
+                          ({day.entries.length}{' '}
+                          {isEs
+                            ? day.entries.length === 1
+                              ? 'turno'
+                              : 'turnos'
+                            : day.entries.length === 1
+                            ? 'shift'
+                            : 'shifts'}
+                          )
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] text-slate-500 hidden sm:inline">
+                          {isEs ? 'Total del día:' : 'Daily total:'}
+                        </span>
+                        <span
+                          className={`text-xs font-bold font-mono px-2 py-0.5 rounded-md border ${
+                            day.hasActive
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-white text-slate-800 border-slate-200'
+                          }`}
+                        >
+                          {formatDurationHuman(day.totalSeconds)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Mobile Cards for Date (< md) */}
+                    <div className="md:hidden divide-y divide-slate-100">
+                      {day.entries.map((entry) => {
+                        const isActiveEntry = entry.status === 'active' && !entry.endedAt;
+                        const durationSec = getShiftDurationSeconds(entry, nowMs);
+                        const vehicleLabel = entry.vehicleId
+                          ? vehicleLabelById.get(entry.vehicleId) || (isEs ? 'Vehículo asignado' : 'Assigned vehicle')
+                          : '—';
+
+                        return (
+                          <div key={entry.id} className="p-4 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="text-xs font-bold text-slate-900 font-mono">
+                                {formatClockTime(entry.startedAt, isEs)}
+                                <span className="text-slate-400 mx-1.5">→</span>
+                                {isActiveEntry ? (
+                                  <span className="text-emerald-700 font-sans font-semibold">
+                                    {isEs ? 'Ahora' : 'Now'}
+                                  </span>
+                                ) : (
+                                  formatClockTime(entry.endedAt, isEs) || '—'
+                                )}
+                              </div>
+
+                              {isActiveEntry ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  {isEs ? 'En Turno' : 'Active'}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                                  {isEs ? 'Completado' : 'Completed'}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-3 text-xs text-slate-600">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Car className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span className="truncate">{vehicleLabel}</span>
+                              </div>
+                              <div className="font-mono font-bold text-slate-800 shrink-0">
+                                {isActiveEntry ? formatTimer(durationSec) : formatDurationHuman(durationSec)}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table for Date (>= md) */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <th className="py-2 px-5 w-[18%]">{isEs ? 'Entrada' : 'Clock In'}</th>
+                            <th className="py-2 px-4 w-[18%]">{isEs ? 'Salida' : 'Clock Out'}</th>
+                            <th className="py-2 px-4 w-[32%]">{isEs ? 'Vehículo' : 'Vehicle'}</th>
+                            <th className="py-2 px-4 w-[16%]">{isEs ? 'Duración' : 'Duration'}</th>
+                            <th className="py-2 px-5 w-[16%] text-right">{isEs ? 'Estado' : 'Status'}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-xs">
+                          {day.entries.map((entry) => {
+                            const isActiveEntry = entry.status === 'active' && !entry.endedAt;
+                            const durationSec = getShiftDurationSeconds(entry, nowMs);
+                            const vehicleLabel = entry.vehicleId
+                              ? vehicleLabelById.get(entry.vehicleId) || (isEs ? 'Vehículo asignado' : 'Assigned vehicle')
+                              : '—';
+
+                            return (
+                              <tr
+                                key={entry.id}
+                                className={
+                                  isActiveEntry
+                                    ? 'bg-emerald-50/30 hover:bg-emerald-50/50 transition-colors'
+                                    : 'hover:bg-slate-50/70 transition-colors'
+                                }
+                              >
+                                <td className="py-3 px-5 font-mono font-semibold text-slate-800 whitespace-nowrap">
+                                  {formatClockTime(entry.startedAt, isEs) || '—'}
+                                </td>
+                                <td className="py-3 px-4 font-mono font-medium text-slate-600 whitespace-nowrap">
+                                  {isActiveEntry ? (
+                                    <span className="text-emerald-700 font-sans font-semibold">
+                                      {isEs ? 'En curso' : 'In progress'}
+                                    </span>
+                                  ) : (
+                                    formatClockTime(entry.endedAt, isEs) || '—'
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-slate-700">
+                                  <div className="flex items-center gap-1.5">
+                                    <Car className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                    <span className="truncate">{vehicleLabel}</span>
+                                  </div>
+                                </td>
+                                <td className="py-3 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
+                                  {isActiveEntry
+                                    ? formatTimer(durationSec)
+                                    : formatDurationHuman(durationSec)}
+                                </td>
+                                <td className="py-3 px-5 text-right whitespace-nowrap">
+                                  {isActiveEntry ? (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                      {isEs ? 'En Turno' : 'Active'}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                                      {isEs ? 'Completado' : 'Completed'}
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Complete Job Modal (photos, technician notes, completion email & invoice) */}
       <CompleteJobModal

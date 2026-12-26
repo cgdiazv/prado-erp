@@ -41,6 +41,7 @@ import {
   getAssignableDrivers,
   getDriverKey,
   isLockOwnedByDriver,
+  loadDriverShiftHistory,
   loadDriverShiftStates,
   normalizeDriverEmail,
   releaseDriverVehicles,
@@ -817,6 +818,7 @@ export async function updateJobStatusByDriver(
     // Auto-start the driver's shift if they start a job while still Off Duty
     let autoStartedShift = null;
     let updatedLocks = null;
+    let updatedShiftHistory = null;
     if (needsAutoStartShift && autoStartVehicleId) {
       try {
         const currentShifts = await loadDriverShiftStates(org.id);
@@ -850,15 +852,24 @@ export async function updateJobStatusByDriver(
         );
         if (shiftResult.success && shiftResult.shift) {
           autoStartedShift = shiftResult.shift;
-          const [{ data: refreshedTrucks }, refreshedShifts] = await Promise.all([
+          const [{ data: refreshedTrucks }, refreshedShifts, allShiftHistory] = await Promise.all([
             admin
               .from('trucks')
               .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
               .eq('organization_id', org.id)
               .eq('is_active', true),
             loadDriverShiftStates(org.id),
+            loadDriverShiftHistory(org.id),
           ]);
           updatedLocks = computeVehicleLocks((refreshedTrucks || []) as any, refreshedShifts);
+          updatedShiftHistory = canManageAnyJob
+            ? allShiftHistory
+            : allShiftHistory.filter(
+                (entry) =>
+                  entry.driverKey === targetDriver.key ||
+                  (targetDriver.userId && entry.driverUserId === targetDriver.userId) ||
+                  (targetDriver.email && entry.driverEmail === targetDriver.email)
+              );
         }
       } catch (autoShiftErr) {
         console.warn('[updateJobStatusByDriver] Auto-start shift warning:', autoShiftErr);
@@ -903,6 +914,7 @@ export async function updateJobStatusByDriver(
       status: dbStatus,
       ...(autoStartedShift ? { shift: autoStartedShift } : {}),
       ...(updatedLocks ? { vehicleLocks: updatedLocks } : {}),
+      ...(updatedShiftHistory ? { shiftHistory: updatedShiftHistory } : {}),
     };
   } catch (err: unknown) {
     return { error: (err as Error)?.message || 'Failed to update job status.' };
@@ -1106,16 +1118,25 @@ export async function setDriverShiftState(
       await releaseDriverVehicles(org.id, targetDriver);
     }
 
-    const [{ data: refreshedTrucks }, refreshedShifts] = await Promise.all([
+    const [{ data: refreshedTrucks }, refreshedShifts, allShiftHistory] = await Promise.all([
       admin
         .from('trucks')
         .select('id, name, plate_number, assigned_driver_id, driver_name, driver_email')
         .eq('organization_id', org.id)
         .eq('is_active', true),
       loadDriverShiftStates(org.id),
+      loadDriverShiftHistory(org.id),
     ]);
 
     const updatedLocks = computeVehicleLocks((refreshedTrucks || []) as any, refreshedShifts);
+    const scopedShiftHistory = canManageOthers
+      ? allShiftHistory
+      : allShiftHistory.filter(
+          (entry) =>
+            entry.driverKey === targetDriver.key ||
+            (targetDriver.userId && entry.driverUserId === targetDriver.userId) ||
+            (targetDriver.email && entry.driverEmail === targetDriver.email)
+        );
 
     revalidatePath('/dashboard/driver-shift');
     revalidatePath('/[lng]/dashboard/driver-shift', 'page');
@@ -1125,7 +1146,12 @@ export async function setDriverShiftState(
     revalidatePath('/[lng]/dashboard/schedule', 'page');
     revalidatePath('/dashboard/tracking');
     revalidatePath('/[lng]/dashboard/tracking', 'page');
-    return { success: true, shift: result.shift, vehicleLocks: updatedLocks };
+    return {
+      success: true,
+      shift: result.shift,
+      vehicleLocks: updatedLocks,
+      shiftHistory: scopedShiftHistory,
+    };
   } catch (err: unknown) {
     return { error: (err as Error)?.message || 'Failed to update shift status.' };
   }
