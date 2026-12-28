@@ -1199,9 +1199,9 @@ export default function DriverShiftPortal({
         id="tabpanel-jobs"
         role="tabpanel"
         aria-labelledby="tab-jobs"
-        className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
+        className="space-y-4"
       >
-        <div className="px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Filter Tabs */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
               <button
@@ -1242,23 +1242,21 @@ export default function DriverShiftPortal({
 
         {/* Jobs List: Mobile Cards + Desktop Table */}
         {displayedJobs.length === 0 ? (
-          <div className="p-6">
-            <div className="text-center py-12 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-              <User className="w-9 h-9 text-slate-300 mx-auto mb-2.5" />
-              <h3 className="text-sm font-semibold text-slate-700">
-                {isEs ? 'Aún no hay trabajos asignados' : 'No jobs assigned yet'}
-              </h3>
-              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                {isEs
-                  ? 'Espera a que se te asignen trabajos o selecciona un vehículo para ver sus trabajos programados.'
-                  : 'Wait for jobs to be assigned to you, or select a vehicle to load its pre-assigned jobs.'}
-              </p>
-            </div>
+          <div className="text-center py-12 px-4 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+            <User className="w-9 h-9 text-slate-300 mx-auto mb-2.5" />
+            <h3 className="text-sm font-semibold text-slate-700">
+              {isEs ? 'Aún no hay trabajos asignados' : 'No jobs assigned yet'}
+            </h3>
+            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+              {isEs
+                ? 'Espera a que se te asignen trabajos o selecciona un vehículo para ver sus trabajos programados.'
+                : 'Wait for jobs to be assigned to you, or select a vehicle to load its pre-assigned jobs.'}
+            </p>
           </div>
         ) : (
           <>
             {/* Mobile Cards View (< md) */}
-            <div className="md:hidden p-4 space-y-3.5 bg-slate-50/50">
+            <div className="md:hidden space-y-3.5">
               {displayedJobs.map((job) => {
                 const customer = job.properties?.customers;
                 const customerName = customer?.company_name
@@ -1462,7 +1460,7 @@ export default function DriverShiftPortal({
             </div>
 
             {/* Desktop Table View (>= md) */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
               <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1589,9 +1587,9 @@ export default function DriverShiftPortal({
           id="tabpanel-shifts"
           role="tabpanel"
           aria-labelledby="tab-shifts"
-          className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
+          className="space-y-4"
         >
-          <div className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
               <button
                 type="button"
@@ -1661,25 +1659,23 @@ export default function DriverShiftPortal({
           </div>
 
           {groupedTimesheetDays.length === 0 ? (
-            <div className="p-6">
-              <div className="text-center py-12 px-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                <Clock className="w-9 h-9 text-slate-300 mx-auto mb-2.5" />
-                <h3 className="text-sm font-semibold text-slate-700">
-                  {isEs ? 'Sin turnos registrados' : 'No shifts logged yet'}
-                </h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                  {timesheetRange === 'all'
-                    ? isEs
-                      ? 'Usa "Iniciar Turno" para comenzar a registrar tus horas trabajadas por fecha.'
-                      : 'Click "Start Shift" to begin tracking your hours by date.'
-                    : isEs
-                    ? 'No hay turnos registrados en el período seleccionado.'
-                    : 'No shifts were recorded during the selected period.'}
-                </p>
-              </div>
+            <div className="text-center py-12 px-4 bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
+              <Clock className="w-9 h-9 text-slate-300 mx-auto mb-2.5" />
+              <h3 className="text-sm font-semibold text-slate-700">
+                {isEs ? 'Sin turnos registrados' : 'No shifts logged yet'}
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                {timesheetRange === 'all'
+                  ? isEs
+                    ? 'Usa "Iniciar Turno" para comenzar a registrar tus horas trabajadas por fecha.'
+                    : 'Click "Start Shift" to begin tracking your hours by date.'
+                  : isEs
+                  ? 'No hay turnos registrados en el período seleccionado.'
+                  : 'No shifts were recorded during the selected period.'}
+              </p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-200">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs divide-y divide-slate-200">
               {groupedTimesheetDays.map((day) => {
                 const { label: dateLabel, isToday, isYesterday } = formatTimesheetDateHeader(
                   day.dateKey,

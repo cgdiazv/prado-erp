@@ -54,10 +54,11 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
     return () => clearInterval(interval);
   }, []);
 
-  const tabs: { id: TrackingTabId; label: string }[] = [
+  const tabs: { id: TrackingTabId; label: string; count?: number }[] = [
     {
       id: 'active-vehicles',
-      label: `${isEs ? 'Vehículos Activos' : 'Active Vehicles'} (${vehicles.length})`,
+      label: isEs ? 'Vehículos Activos' : 'Active Vehicles',
+      count: vehicles.length,
     },
     {
       id: 'map',
@@ -103,13 +104,24 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
                 aria-selected={isActive}
                 aria-controls={`tabpanel-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`whitespace-nowrap pb-3 pt-1 px-1 text-sm transition-all border-b-[3px] cursor-pointer ${
+                className={`whitespace-nowrap pb-3 pt-1 px-1 text-sm transition-all border-b-[3px] cursor-pointer inline-flex items-center gap-2 ${
                   isActive
                     ? 'border-emerald-600 text-slate-900 font-bold'
                     : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300 font-medium'
                 }`}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                      isActive
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -128,7 +140,7 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
           <LiveGpsMap vehicles={vehicles} selectedVehicleId={selectedVehicleId} />
         </div>
 
-        {/* Tab 2: Active Vehicles */}
+        {/* Tab 1: Active Vehicles */}
         <div
           id="tabpanel-active-vehicles"
           role="tabpanel"
@@ -136,13 +148,9 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
           className={activeTab === 'active-vehicles' ? 'block' : 'hidden'}
         >
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-24 rounded-xl border border-slate-200 bg-slate-100 animate-pulse" />
-              ))}
-            </div>
+            <div className="h-32 rounded-xl border border-slate-200 bg-slate-100/80 animate-pulse" />
           ) : vehicles.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center">
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center">
               <p className="text-sm font-semibold text-slate-700">
                 {isEs ? 'No hay vehículos activos en este momento' : 'No active vehicles right now'}
               </p>
@@ -153,62 +161,134 @@ export default function LiveTracking({ locale = 'en' }: LiveTrackingProps) {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {vehicles.map((vehicle) => {
-                const isSelected = selectedVehicleId === vehicle.id;
-                return (
-                  <div
-                    key={vehicle.id}
-                    onClick={() => handleSelectVehicle(vehicle.id)}
-                    className={`cursor-pointer space-y-2 rounded-xl border p-4 transition shadow-2xs ${
-                      isSelected
-                        ? 'border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/30'
-                        : 'border-slate-200 bg-white hover:border-emerald-300 hover:shadow-xs'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                        <Truck size={16} className="text-emerald-600 shrink-0" />
-                        <span className="truncate">{vehicle.name}</span>
-                      </span>
-                      <span
-                        className={`rounded-[5px] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          vehicle.status === 'moving'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+            <>
+              {/* Mobile Cards (< md) */}
+              <div className="md:hidden space-y-3">
+                {vehicles.map((vehicle) => {
+                  const isSelected = selectedVehicleId === vehicle.id;
+                  return (
+                    <div
+                      key={vehicle.id}
+                      onClick={() => handleSelectVehicle(vehicle.id)}
+                      className={`cursor-pointer space-y-2 rounded-xl border p-4 transition shadow-2xs ${
+                        isSelected
+                          ? 'border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/30'
+                          : 'border-slate-200 bg-white hover:border-emerald-300 hover:shadow-xs'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                          <Truck size={16} className="text-emerald-600 shrink-0" />
+                          <span className="truncate">{vehicle.name}</span>
+                        </span>
+                        <span
+                          className={`rounded-[5px] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            vehicle.status === 'moving'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : vehicle.status === 'alert'
+                              ? 'border-rose-300 bg-rose-50 text-rose-700'
+                              : vehicle.status === 'offline'
+                              ? 'border-slate-200 bg-slate-100 text-slate-500'
+                              : 'border-slate-200 bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          {vehicle.status === 'moving'
+                            ? (isEs ? 'En movimiento' : 'Moving')
                             : vehicle.status === 'alert'
-                            ? 'border-rose-300 bg-rose-50 text-rose-700'
+                            ? (isEs ? 'Alerta' : 'Alert')
                             : vehicle.status === 'offline'
-                            ? 'border-slate-200 bg-slate-100 text-slate-500'
-                            : 'border-slate-200 bg-slate-50 text-slate-700'
-                        }`}
-                      >
-                        {vehicle.status === 'moving'
-                          ? (isEs ? 'En movimiento' : 'Moving')
-                          : vehicle.status === 'alert'
-                          ? (isEs ? 'Alerta' : 'Alert')
-                          : vehicle.status === 'offline'
-                          ? (isEs ? 'Fuera de turno' : 'Off Duty')
-                          : (isEs ? 'En espera' : 'Idle')}
-                      </span>
-                    </div>
+                            ? (isEs ? 'Fuera de turno' : 'Off Duty')
+                            : (isEs ? 'En espera' : 'Idle')}
+                        </span>
+                      </div>
 
-                    <div className="flex justify-between text-xs text-slate-500">
-                      <span>
-                        {isEs ? 'Conductor' : 'Driver'}: <strong className="text-slate-800">{vehicle.driver}</strong>
-                      </span>
-                      <span>
-                        {isEs ? 'Velocidad' : 'Speed'}: <strong className="text-slate-800">{vehicle.speed} mph</strong>
-                      </span>
-                    </div>
+                      <div className="flex justify-between text-xs text-slate-500">
+                        <span>
+                          {isEs ? 'Conductor' : 'Driver'}: <strong className="text-slate-800">{vehicle.driver}</strong>
+                        </span>
+                        <span>
+                          {isEs ? 'Velocidad' : 'Speed'}: <strong className="text-slate-800">{vehicle.speed} mph</strong>
+                        </span>
+                      </div>
 
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500 truncate">
-                      <Navigation size={12} className="text-emerald-600 shrink-0" />
-                      <span className="truncate">{vehicle.destination}</span>
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500 truncate">
+                        <Navigation size={12} className="text-emerald-600 shrink-0" />
+                        <span className="truncate">{vehicle.destination}</span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Standalone Table (>= md) */}
+              <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th className="py-3 px-4">{isEs ? 'Vehículo' : 'Vehicle'}</th>
+                      <th className="py-3 px-4">{isEs ? 'Conductor' : 'Driver'}</th>
+                      <th className="py-3 px-4">{isEs ? 'Estado' : 'Status'}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{isEs ? 'Velocidad' : 'Speed'}</th>
+                      <th className="py-3 px-4">{isEs ? 'Destino' : 'Destination'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white text-xs">
+                    {vehicles.map((vehicle) => {
+                      const isSelected = selectedVehicleId === vehicle.id;
+                      return (
+                        <tr
+                          key={vehicle.id}
+                          onClick={() => handleSelectVehicle(vehicle.id)}
+                          className={`cursor-pointer transition-colors ${
+                            isSelected ? 'bg-emerald-50/60' : 'hover:bg-slate-50/80'
+                          }`}
+                        >
+                          <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-2">
+                              <Truck size={15} className="text-emerald-600 shrink-0" />
+                              <span>{vehicle.name}</span>
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-700 font-medium whitespace-nowrap">
+                            {vehicle.driver}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                vehicle.status === 'moving'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                  : vehicle.status === 'alert'
+                                  ? 'border-rose-300 bg-rose-50 text-rose-700'
+                                  : vehicle.status === 'offline'
+                                  ? 'border-slate-200 bg-slate-100 text-slate-500'
+                                  : 'border-slate-200 bg-slate-50 text-slate-700'
+                              }`}
+                            >
+                              {vehicle.status === 'moving'
+                                ? (isEs ? 'En movimiento' : 'Moving')
+                                : vehicle.status === 'alert'
+                                ? (isEs ? 'Alerta' : 'Alert')
+                                : vehicle.status === 'offline'
+                                ? (isEs ? 'Fuera de turno' : 'Off Duty')
+                                : (isEs ? 'En espera' : 'Idle')}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-700 font-mono whitespace-nowrap">
+                            {vehicle.speed} mph
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-600">
+                            <span className="inline-flex items-center gap-1.5 max-w-[320px] truncate">
+                              <Navigation size={12} className="text-emerald-600 shrink-0" />
+                              <span className="truncate">{vehicle.destination}</span>
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>
