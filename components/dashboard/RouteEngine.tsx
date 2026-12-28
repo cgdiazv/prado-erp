@@ -839,29 +839,10 @@ export default function RouteEngine({
           id="tabpanel-unassigned"
           role="tabpanel"
           aria-labelledby="tab-unassigned"
-          className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4"
+          className="space-y-4"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold uppercase tracking-wider text-slate-900">
-                  {translations.dashboard.unassignedJobs}
-                </h2>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-                  trueUnassignedIds.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {trueUnassignedIds.length}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {isEs
-                  ? 'Trabajos listos para asignación a vehículos o conductores.'
-                  : 'Jobs awaiting assignment to a vehicle or driver.'}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5 self-start sm:self-auto">
-              {/* Grid / List View Toggle */}
+          <div className="flex items-center justify-end gap-2.5">
+            {/* Grid / List View Toggle */}
               <div
                 className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200/80"
                 role="group"
@@ -910,7 +891,6 @@ export default function RouteEngine({
                   <span>{isEs ? 'Auto-asignar todos' : 'Auto-Assign All'}</span>
                 </button>
               )}
-            </div>
           </div>
 
           {/* Missing coordinates notice */}
@@ -1036,7 +1016,7 @@ export default function RouteEngine({
                 })}
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1163,29 +1143,10 @@ export default function RouteEngine({
           id="tabpanel-routes"
           role="tabpanel"
           aria-labelledby="tab-routes"
-          className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 space-y-4"
+          className="space-y-4"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold uppercase tracking-wider text-slate-900">
-                  {isEs ? 'Trabajos Asignados' : 'Assigned Jobs'}
-                </h2>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-                  assignedJobRows.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {assignedJobRows.length}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {isEs
-                  ? 'Trabajos asignados a vehículos, secuencia de paradas y optimización.'
-                  : 'Jobs assigned to fleet vehicles, stop sequences, and route optimization.'}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5 self-start sm:self-auto">
-              {/* Grid / List View Toggle */}
+          <div className="flex items-center justify-end gap-2.5">
+            {/* Grid / List View Toggle */}
               <div
                 className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200/80"
                 role="group"
@@ -1220,7 +1181,6 @@ export default function RouteEngine({
                   <span>{isEs ? 'Lista' : 'List'}</span>
                 </button>
               </div>
-            </div>
           </div>
 
           {/* Overloaded vehicles warning */}
@@ -1584,7 +1544,7 @@ export default function RouteEngine({
             </div>
           ) : assignedJobRows.length > 0 ? (
             /* Assigned Jobs Table View */
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
