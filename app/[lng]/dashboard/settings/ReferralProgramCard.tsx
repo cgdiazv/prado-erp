@@ -95,7 +95,7 @@ export default function ReferralProgramCard({
     : null;
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       {/* Top Banner / Discount Active Badge */}
       {discountActive && (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/5 border border-emerald-500/30 p-5 shadow-xs">
@@ -146,7 +146,7 @@ export default function ReferralProgramCard({
       </div>
 
       {/* Share Box */}
-      <div className="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 shadow-2xs">
         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
           {isEs ? 'Tu Enlace Único de Referido' : 'Your Unique Referral Link'}
         </label>

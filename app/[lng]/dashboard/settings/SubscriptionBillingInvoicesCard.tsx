@@ -126,7 +126,7 @@ export default function SubscriptionBillingInvoicesCard({
   const invoices = billing?.invoices || [];
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-1">

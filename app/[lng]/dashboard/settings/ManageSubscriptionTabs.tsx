@@ -69,7 +69,7 @@ export default function ManageSubscriptionTabs({
   return (
     <div className="min-w-0">
       {/* Horizontal Sub-tabs */}
-      <div className="px-4">
+      <div className="border-b border-slate-200">
         <nav
           className="flex items-center space-x-8 -mb-px overflow-x-auto no-scrollbar relative z-10"
           role="tablist"
@@ -104,7 +104,7 @@ export default function ManageSubscriptionTabs({
         id="tabpanel-billing"
         role="tabpanel"
         aria-labelledby="tab-billing"
-        className={activeTab === 'billing' ? 'block' : 'hidden'}
+        className={activeTab === 'billing' ? 'block pt-6' : 'hidden'}
       >
         {billingPanel}
       </div>
@@ -113,7 +113,7 @@ export default function ManageSubscriptionTabs({
         id="tabpanel-referrals"
         role="tabpanel"
         aria-labelledby="tab-referrals"
-        className={activeTab === 'referrals' ? 'block' : 'hidden'}
+        className={activeTab === 'referrals' ? 'block pt-6' : 'hidden'}
       >
         {referralsPanel}
       </div>
@@ -122,7 +122,7 @@ export default function ManageSubscriptionTabs({
         id="tabpanel-cancel"
         role="tabpanel"
         aria-labelledby="tab-cancel"
-        className={activeTab === 'cancel' ? 'block' : 'hidden'}
+        className={activeTab === 'cancel' ? 'block pt-6' : 'hidden'}
       >
         {cancelPanel}
       </div>

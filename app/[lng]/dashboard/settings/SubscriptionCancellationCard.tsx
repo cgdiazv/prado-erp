@@ -116,13 +116,13 @@ export default function SubscriptionCancellationCard({ currentSubscriptionStatus
   }
 
   return (
-    <div className="p-6 md:p-8 space-y-6">
+    <div className="space-y-4">
       <div>
         <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-1">{translations.dashboard.subscriptionManagement}</h3>
         <p className="text-xs text-slate-400">{translations.dashboard.subscriptionManagementDescription}</p>
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-slate-50 p-4 space-y-4">
+      <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-slate-800">{translations.dashboard.currentSubscription}</p>

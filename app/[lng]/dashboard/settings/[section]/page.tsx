@@ -337,30 +337,26 @@ export default async function SettingsSectionPage({
                 locale={locale}
                 initialTab={initialTab}
                 billingPanel={
-                  <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
-                    <SubscriptionBillingInvoicesCard
-                      currentSubscriptionStatus={org.subscription_status}
-                      locale={locale}
-                    />
-                  </div>
+                  <SubscriptionBillingInvoicesCard
+                    currentSubscriptionStatus={org.subscription_status}
+                    locale={locale}
+                  />
                 }
                 referralsPanel={
-                  <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
-                    <ReferralProgramCard
-                      referralCode={org.referral_code}
-                      referralDiscountActive={Boolean(org.referral_discount_active)}
-                      referralDiscountEndsAt={org.referral_discount_ends_at}
-                      locale={locale}
-                    />
-                  </div>
+                  <ReferralProgramCard
+                    referralCode={org.referral_code}
+                    referralDiscountActive={Boolean(org.referral_discount_active)}
+                    referralDiscountEndsAt={org.referral_discount_ends_at}
+                    locale={locale}
+                  />
                 }
                 cancelPanel={
-                  <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden divide-y divide-gray-200">
+                  <div className="space-y-6">
                     <SubscriptionCancellationCard
                       currentSubscriptionStatus={org.subscription_status}
                       locale={locale}
                     />
-                    <div className="p-6 md:p-8 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between bg-red-50/20">
+                    <div className="rounded-xl border border-red-200 bg-red-50/30 p-5 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <h3 className="text-sm font-bold text-red-700 uppercase tracking-wider mb-1">
                           {translations.dashboard.deleteAccountTitle}
