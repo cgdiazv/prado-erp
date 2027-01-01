@@ -5,24 +5,47 @@ import PrintReportFilters from '@/components/dashboard/PrintReportFilters';
 import { getUserOrganization } from '@/lib/organization';
 
 type ReportType = 'revenue' | 'expenses' | 'jobs' | 'customers' | 'estimates' | 'schedule';
-type PeriodType = '30d' | 'quarter' | 'year' | 'custom';
+type PeriodType = 'month' | '30d' | 'quarter' | 'year' | 'last_year' | 'all' | 'custom';
 
 const REPORT_TYPES: ReportType[] = ['revenue', 'expenses', 'jobs', 'customers', 'estimates', 'schedule'];
-const PERIOD_TYPES: PeriodType[] = ['30d', 'quarter', 'year', 'custom'];
+const PERIOD_TYPES: PeriodType[] = ['month', '30d', 'quarter', 'year', 'last_year', 'all', 'custom'];
 
-function toPeriodStart(period: PeriodType): Date {
+function toPeriodBounds(period: PeriodType): { start: Date; end: Date } {
   const now = new Date();
+
+  if (period === 'month') {
+    return {
+      start: new Date(now.getFullYear(), now.getMonth(), 1),
+      end: now,
+    };
+  }
 
   if (period === 'quarter') {
     const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
-    return new Date(now.getFullYear(), quarterStartMonth, 1);
+    return {
+      start: new Date(now.getFullYear(), quarterStartMonth, 1),
+      end: now,
+    };
   }
 
   if (period === 'year') {
-    return new Date(now.getFullYear(), 0, 1);
+    return {
+      start: new Date(now.getFullYear(), 0, 1),
+      end: now,
+    };
   }
 
-  return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  if (period === 'last_year') {
+    return {
+      start: new Date(now.getFullYear() - 1, 0, 1),
+      end: new Date(now.getFullYear() - 1, 11, 31),
+    };
+  }
+
+  return {
+    start: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000),
+    end: now,
+  };
 }
 
 function isReportType(value: string | undefined): value is ReportType {
@@ -70,16 +93,18 @@ export default async function PrintReportsPage({
 
   const selectedReport: ReportType = isReportType(reportParam) ? reportParam : 'revenue';
   const selectedPeriod: PeriodType = isPeriodType(periodParam) ? periodParam : '30d';
+  const isAllTime = selectedPeriod === 'all';
 
-  const fallbackStart = toPeriodStart(selectedPeriod === 'custom' ? '30d' : selectedPeriod);
-  const today = new Date();
+  const fallbackBounds = toPeriodBounds(
+    selectedPeriod === 'custom' || selectedPeriod === 'all' ? '30d' : selectedPeriod
+  );
 
   const selectedStartDate = isDateInput(resolvedSearchParams.start)
     ? new Date(`${resolvedSearchParams.start}T00:00:00`)
-    : fallbackStart;
+    : fallbackBounds.start;
   const selectedEndDate = isDateInput(resolvedSearchParams.end)
     ? new Date(`${resolvedSearchParams.end}T23:59:59.999`)
-    : today;
+    : fallbackBounds.end;
 
   const hasValidCustomRange =
     selectedPeriod === 'custom' &&
@@ -87,8 +112,8 @@ export default async function PrintReportsPage({
     isDateInput(resolvedSearchParams.end) &&
     selectedStartDate.getTime() <= selectedEndDate.getTime();
 
-  const effectiveStartDate = hasValidCustomRange ? selectedStartDate : fallbackStart;
-  const effectiveEndDate = hasValidCustomRange ? selectedEndDate : today;
+  const effectiveStartDate = hasValidCustomRange ? selectedStartDate : fallbackBounds.start;
+  const effectiveEndDate = hasValidCustomRange ? selectedEndDate : fallbackBounds.end;
 
   const rangeStart = new Date(
     effectiveStartDate.getFullYear(),
@@ -129,9 +154,12 @@ export default async function PrintReportsPage({
         reportEstimates: 'Conversión de Cotizaciones',
         reportSchedule: 'Agenda Semanal',
         periodLabel: 'Periodo',
+        periodThisMonth: 'Este mes',
         periodMonth: 'Ultimos 30 dias',
         periodQuarter: 'Trimestre actual',
-        periodYear: 'Ano actual',
+        periodYear: 'Año actual',
+        periodLastYear: 'Año pasado',
+        periodAllTime: 'Todo el tiempo',
         periodCustom: 'Rango personalizado',
         selectRange: 'Seleccionar rango',
         cancel: 'Cancelar',
@@ -190,9 +218,12 @@ export default async function PrintReportsPage({
         reportEstimates: 'Quote Conversion',
         reportSchedule: 'Weekly Schedule',
         periodLabel: 'Period',
+        periodThisMonth: 'This month',
         periodMonth: 'Last 30 days',
         periodQuarter: 'Current quarter',
         periodYear: 'Current year',
+        periodLastYear: 'Last year',
+        periodAllTime: 'All time',
         periodCustom: 'Custom range',
         selectRange: 'Select range',
         cancel: 'Cancel',
@@ -266,9 +297,12 @@ export default async function PrintReportsPage({
   };
 
   const periodLabels: Record<PeriodType, string> = {
+    month: t.periodThisMonth,
     '30d': t.periodMonth,
     quarter: t.periodQuarter,
     year: t.periodYear,
+    last_year: t.periodLastYear,
+    all: t.periodAllTime,
     custom: t.periodCustom,
   };
 
@@ -301,14 +335,15 @@ export default async function PrintReportsPage({
     });
 
     const customerIds = (customers || []).map((c) => c.id);
+    let invoicesQuery = supabase
+      .from('invoices')
+      .select('created_at, customer_id, total_amount, status')
+      .in('customer_id', customerIds);
+    if (!isAllTime) {
+      invoicesQuery = invoicesQuery.gte('created_at', rangeStartISO).lte('created_at', rangeEndISO);
+    }
     const { data: invoices } = customerIds.length
-      ? await supabase
-          .from('invoices')
-          .select('created_at, customer_id, total_amount, status')
-          .in('customer_id', customerIds)
-            .gte('created_at', rangeStartISO)
-            .lte('created_at', rangeEndISO)
-          .order('created_at', { ascending: false })
+      ? await invoicesQuery.order('created_at', { ascending: false })
       : { data: [] as any[] };
 
     const totalRevenue = (invoices || []).reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
@@ -335,13 +370,14 @@ export default async function PrintReportsPage({
   }
 
   if (selectedReport === 'expenses') {
-    const { data: expenses } = await supabase
+    let expensesQuery = supabase
       .from('expenses')
       .select('expense_date, category, vendor, amount, jobs(job_type)')
-      .eq('organization_id', org.id)
-      .gte('expense_date', rangeStartDate)
-      .lte('expense_date', rangeEndDate)
-      .order('expense_date', { ascending: false });
+      .eq('organization_id', org.id);
+    if (!isAllTime) {
+      expensesQuery = expensesQuery.gte('expense_date', rangeStartDate).lte('expense_date', rangeEndDate);
+    }
+    const { data: expenses } = await expensesQuery.order('expense_date', { ascending: false });
 
     const totalExpenses = (expenses || []).reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
     reportSummary = [
@@ -387,14 +423,15 @@ export default async function PrintReportsPage({
       });
     });
 
+    let jobsQuery = supabase
+      .from('jobs')
+      .select('scheduled_date, job_type, cost_amount, status, property_id, truck_id')
+      .in('property_id', propertyIds);
+    if (!isAllTime) {
+      jobsQuery = jobsQuery.gte('scheduled_date', rangeStartDate).lte('scheduled_date', rangeEndDate);
+    }
     const { data: jobs } = propertyIds.length
-      ? await supabase
-          .from('jobs')
-          .select('scheduled_date, job_type, cost_amount, status, property_id, truck_id')
-          .in('property_id', propertyIds)
-            .gte('scheduled_date', rangeStartDate)
-            .lte('scheduled_date', rangeEndDate)
-          .order('scheduled_date', { ascending: true })
+      ? await jobsQuery.order('scheduled_date', { ascending: true })
       : { data: [] as any[] };
 
     const activeJobs = (jobs || []).filter((job) => job.status !== 'archived');
@@ -439,13 +476,17 @@ export default async function PrintReportsPage({
       .order('last_name', { ascending: true });
 
     const customerIds = (customers || []).map((c) => c.id);
+    let customerInvoicesQuery = supabase
+      .from('invoices')
+      .select('customer_id, total_amount, status, created_at')
+      .in('customer_id', customerIds);
+    if (!isAllTime) {
+      customerInvoicesQuery = customerInvoicesQuery
+        .gte('created_at', rangeStartISO)
+        .lte('created_at', rangeEndISO);
+    }
     const { data: invoices } = customerIds.length
-      ? await supabase
-          .from('invoices')
-          .select('customer_id, total_amount, status, created_at')
-          .in('customer_id', customerIds)
-            .gte('created_at', rangeStartISO)
-            .lte('created_at', rangeEndISO)
+      ? await customerInvoicesQuery
       : { data: [] as any[] };
 
     const unpaidByCustomer = new Map<string, number>();
@@ -486,13 +527,14 @@ export default async function PrintReportsPage({
   }
 
   if (selectedReport === 'estimates') {
-    const { data: estimates } = await supabase
+    let estimatesQuery = supabase
       .from('estimates')
       .select('created_at, title, estimated_amount, status')
-      .eq('organization_id', org.id)
-      .gte('created_at', rangeStartISO)
-      .lte('created_at', rangeEndISO)
-      .order('created_at', { ascending: false });
+      .eq('organization_id', org.id);
+    if (!isAllTime) {
+      estimatesQuery = estimatesQuery.gte('created_at', rangeStartISO).lte('created_at', rangeEndISO);
+    }
+    const { data: estimates } = await estimatesQuery.order('created_at', { ascending: false });
 
     const approvedCount = (estimates || []).filter((est) => est.status === 'approved').length;
     const conversionRate = estimates?.length ? Math.round((approvedCount / estimates.length) * 100) : 0;
@@ -526,12 +568,7 @@ export default async function PrintReportsPage({
           <p className="text-xs text-slate-400 mt-1">{t.subtitle}</p>
         </div>
 
-        <section className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-5">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">{t.sectionTitle}</h2>
-            <p className="text-xs text-slate-400 mt-1">{t.sectionDescription}</p>
-          </div>
-
+        <section className="space-y-4">
           <PrintReportFilters
             reportTypes={REPORT_TYPES}
             periodTypes={PERIOD_TYPES}
@@ -555,7 +592,7 @@ export default async function PrintReportsPage({
           />
         </section>
 
-        <section className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
+        <section className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">{reportLabels[selectedReport]}</h3>
             <PrintPageButton label={t.print} href={pdfHref} />
@@ -563,7 +600,7 @@ export default async function PrintReportsPage({
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {reportSummary.map((metric) => (
-              <div key={metric.label} className="border border-gray-200 rounded-lg p-3 bg-slate-50">
+              <div key={metric.label} className="border border-gray-200 rounded-xl p-3.5 bg-white shadow-2xs">
                 <p className="text-xs uppercase font-semibold tracking-wider text-slate-500">{metric.label}</p>
                 <p className="text-xl font-bold text-slate-900 mt-1">{metric.value}</p>
               </div>
@@ -573,7 +610,7 @@ export default async function PrintReportsPage({
           {reportRows.length === 0 ? (
             <p className="text-xs text-slate-500">{t.noData}</p>
           ) : (
-            <div className="overflow-x-auto border border-gray-200 rounded-xl">
+            <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white shadow-2xs">
               <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>

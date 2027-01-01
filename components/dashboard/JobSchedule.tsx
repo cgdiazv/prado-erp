@@ -6,7 +6,7 @@ import JobRowActions from '@/components/dashboard/JobRowActions';
 import { completeJob, updateJobScheduleDetails, createDepositInvoiceForJob } from '@/app/actions';
 import { getTranslations } from '@/lib/translations';
 import { downloadICS } from '@/lib/icsExport';
-import { Filter, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import CompleteJobModal from '@/components/dashboard/CompleteJobModal';
 import type { AssignableDriver } from '@/lib/driverAssignments';
 
@@ -142,14 +142,6 @@ export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrive
         ? jobsList.filter((job) => job.status === 'scheduled' || job.status === 'dispatched')
       : jobsList.filter((job) => job.status === filter)
     : [];
-
-  const scheduledJobsCount = jobsList.filter(
-    (job) => job.status === 'scheduled' || job.status === 'dispatched'
-  ).length;
-  const completedJobsCount = jobsList.filter((job) => job.status === 'completed').length;
-  const unassignedJobsCount = jobsList.filter(
-    (job) => job.status !== 'archived' && !job.truck_id
-  ).length;
 
   const sortedJobs = useMemo(() => {
     const truckNameById = new Map(trucks.map((truck) => [truck.id, truck.name]));
@@ -317,54 +309,43 @@ export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrive
             {isEs ? 'Calendario' : 'Calendar'}
           </button>
         </div>
-        {[
-          { label: isEs ? 'Agendados' : 'Scheduled', value: scheduledJobsCount },
-          { label: isEs ? 'Completados' : 'Completed', value: completedJobsCount },
-          { label: isEs ? 'Sin Vehículo' : 'Unassigned', value: unassignedJobsCount },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            className="inline-flex h-[30px] items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 shadow-xs"
-          >
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{kpi.label}</span>
-            <span className="text-sm font-bold text-slate-900">{kpi.value}</span>
-          </div>
-        ))}
       </div>
 
       {activeView === 'list' ? (
         <>
       {/* Filter tabs + pagination */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3 sm:mb-6 md:mb-3">
-        {/* Filter dropdown */}
-        <div className="relative inline-flex items-center">
-          <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
-            <Filter className="w-3.5 h-3.5" />
-          </div>
-          <select
-            id="jobs-status-filter"
-            aria-label={isEs ? 'Filtro por estado de trabajo' : 'Filter by job status'}
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value as FilterType);
-              setCurrentPage(1);
-            }}
-            className="text-xs bg-white border border-gray-300 rounded-md pl-8 pr-7 py-1.5 text-slate-700 font-semibold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition cursor-pointer appearance-none"
-          >
-            {filters.map(({ key, label }) => (
-              <option key={key} value={key}>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between mb-3 sm:mb-4 md:mb-3">
+        {/* Status filter toggle buttons */}
+        <div
+          role="group"
+          aria-label={isEs ? 'Filtro por estado de trabajo' : 'Filter by job status'}
+          className="flex w-full sm:inline-flex sm:w-fit items-center gap-1 sm:gap-0.5 bg-slate-100 p-1 sm:p-0.5 rounded-lg border border-slate-200/80 overflow-x-auto no-scrollbar shrink-0"
+        >
+          {filters.map(({ key, label }) => {
+            const isActive = filter === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  setFilter(key);
+                  setCurrentPage(1);
+                }}
+                className={`flex-1 sm:flex-none h-8 sm:h-7 px-2.5 sm:px-3 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center justify-center ${
+                  isActive
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
                 {label}
-              </option>
-            ))}
-          </select>
-          <div className="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none text-slate-400">
-            <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
-              <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" fillRule="evenodd" />
-            </svg>
-          </div>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-2 sm:ml-auto">
+        {/* Desktop pagination */}
+        <div className="hidden sm:flex items-center gap-2 sm:ml-auto">
           <label htmlFor="jobs-page-size" className="text-xs font-semibold text-slate-600 whitespace-nowrap">
             {isEs ? 'Registros por pagina' : 'Rows per page'}
           </label>
@@ -372,7 +353,7 @@ export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrive
             id="jobs-page-size"
             value={pageSize}
             onChange={(event) => setPageSize(Number(event.target.value))}
-            className="text-xs bg-white border border-gray-300 rounded-md px-2 py-1.5 text-slate-700"
+            className="h-8 text-xs bg-white border border-gray-300 rounded-md px-2 text-slate-700"
           >
             {[25, 50, 100].map((size) => (
               <option key={size} value={size}>
@@ -382,9 +363,10 @@ export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrive
           </select>
 
           <button
+            type="button"
             onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
             disabled={currentPage === 1}
-            className="text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-8 inline-flex items-center text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isEs ? 'Anterior' : 'Prev'}
           </button>
@@ -394,9 +376,10 @@ export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrive
           </span>
 
           <button
+            type="button"
             onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
             disabled={currentPage >= totalPages}
-            className="text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-8 inline-flex items-center text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isEs ? 'Siguiente' : 'Next'}
           </button>
@@ -404,6 +387,7 @@ export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrive
       </div>
 
       {filteredJobs.length > 0 ? (
+        <>
         <div className="overflow-x-auto rounded-lg border border-gray-200">
           <table className="min-w-full divide-y divide-gray-200 text-left text-sm whitespace-nowrap">
             <thead className="bg-gray-50 text-xs font-medium text-gray-500">
@@ -498,6 +482,32 @@ export default function JobSchedule({ jobs, trucks, teamMembers, assignableDrive
             </tbody>
           </table>
         </div>
+
+        {/* Mobile pagination (below table) */}
+        <div className="sm:hidden mt-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+            disabled={currentPage === 1}
+            className="h-9 px-3.5 inline-flex items-center justify-center text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Anterior' : 'Prev'}
+          </button>
+
+          <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+            {isEs ? 'Página' : 'Page'} {currentPage} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+            disabled={currentPage >= totalPages}
+            className="h-9 px-3.5 inline-flex items-center justify-center text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Siguiente' : 'Next'}
+          </button>
+        </div>
+        </>
       ) : (
         <p className="text-gray-500 text-sm italic">{translations.dashboard.noActiveDispatchLogs}</p>
       )}

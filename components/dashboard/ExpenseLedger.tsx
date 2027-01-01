@@ -27,14 +27,6 @@ interface ExpenseLedgerProps {
 type SortColumn = 'date' | 'category' | 'job' | 'vendor' | 'description' | 'amount';
 type SortDirection = 'asc' | 'desc';
 
-const DIRECT_JOB_COST_CATEGORIES = new Set([
-  'labor',
-  'materials & supplies',
-  'materials',
-  'subcontractor',
-  'subcontractor payout',
-]);
-
 export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedgerProps) {
   const translations = getTranslations(locale);
   const isEs = locale.toLowerCase().startsWith('es');
@@ -61,38 +53,6 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
       }
     });
     return Array.from(set);
-  }, [expenseList]);
-
-  const summaryMetrics = useMemo(() => {
-    const now = Date.now();
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-
-    let totalAllTime = 0;
-    let totalLast30Days = 0;
-    let directJobCosts = 0;
-
-    expenseList.forEach((exp) => {
-      const amt = Number(exp.amount || 0);
-      if (!Number.isFinite(amt)) return;
-
-      totalAllTime += amt;
-
-      const expTime = new Date(exp.expense_date || 0).getTime();
-      if (expTime > 0 && now - expTime <= thirtyDaysMs) {
-        totalLast30Days += amt;
-      }
-
-      const normalizedCat = (exp.category || '').trim().toLowerCase();
-      if (DIRECT_JOB_COST_CATEGORIES.has(normalizedCat) || Boolean(exp.jobs?.id)) {
-        directJobCosts += amt;
-      }
-    });
-
-    return {
-      totalAllTime,
-      totalLast30Days,
-      directJobCosts,
-    };
   }, [expenseList]);
 
   const filteredExpenses = useMemo(() => {
@@ -165,39 +125,10 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
 
   return (
     <div className="space-y-4">
-      {/* 3 Summary Cards */}
-      <div className="flex gap-2 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-x-visible">
-        <div className="flex-shrink-0 w-[calc(50%-4px)] sm:w-auto bg-white border border-gray-200 p-2.5 sm:p-4 rounded-xl shadow-xs">
-          <span className="text-xs uppercase font-semibold tracking-wider text-slate-500">
-            {isEs ? 'Gastos (Últimos 30d)' : 'Expenses (Last 30d)'}
-          </span>
-          <p className="text-xl font-bold text-slate-900 mt-1">
-            ${summaryMetrics.totalLast30Days.toFixed(2)}
-          </p>
-        </div>
-
-        <div className="flex-shrink-0 w-[calc(50%-4px)] sm:w-auto bg-white border border-gray-200 p-2.5 sm:p-4 rounded-xl shadow-xs">
-          <span className="text-xs uppercase font-semibold tracking-wider text-slate-500">
-            {isEs ? 'Costos Directos de Jobs' : 'Direct Job Costs'}
-          </span>
-          <p className="text-xl font-bold text-slate-900 mt-1">
-            ${summaryMetrics.directJobCosts.toFixed(2)}
-          </p>
-        </div>
-
-        <div className="flex-shrink-0 w-[calc(50%-4px)] sm:w-auto bg-white border border-gray-200 p-2.5 sm:p-4 rounded-xl shadow-xs">
-          <span className="text-xs uppercase font-semibold tracking-wider text-slate-500">
-            {isEs ? 'Gastos Totales' : 'Total Expenses'}
-          </span>
-          <p className="text-xl font-bold text-slate-900 mt-1">
-            ${summaryMetrics.totalAllTime.toFixed(2)}
-          </p>
-        </div>
-      </div>
-
       {/* Filter + Pagination Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative inline-flex items-center">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        {/* Category filter dropdown */}
+        <div className="relative inline-flex items-center w-full sm:w-auto">
           <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
             <Filter className="w-3.5 h-3.5" />
           </div>
@@ -205,8 +136,11 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
             id="expenses-category-filter"
             aria-label={isEs ? 'Filtrar por categoría' : 'Filter by category'}
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="text-xs bg-white border border-gray-300 rounded-md pl-8 pr-7 py-1.5 text-slate-700 font-semibold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition cursor-pointer"
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full sm:w-auto h-10 sm:h-8 text-xs bg-white border border-gray-300 rounded-lg sm:rounded-md pl-8 pr-7 text-slate-700 font-semibold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition cursor-pointer appearance-none"
           >
             <option value="all">{isEs ? 'Todas las categorías' : 'All categories'}</option>
             {availableCategories.map((cat) => (
@@ -215,9 +149,15 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
               </option>
             ))}
           </select>
+          <div className="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none text-slate-400">
+            <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
+              <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" fillRule="evenodd" />
+            </svg>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2">
+        {/* Desktop pagination */}
+        <div className="hidden sm:flex items-center gap-2 sm:ml-auto shrink-0">
           <label htmlFor="expenses-page-size" className="text-xs font-semibold text-slate-600 whitespace-nowrap">
             {isEs ? 'Registros por pagina' : 'Rows per page'}
           </label>
@@ -225,7 +165,7 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
             id="expenses-page-size"
             value={pageSize}
             onChange={(event) => setPageSize(Number(event.target.value))}
-            className="text-xs bg-white border border-gray-300 rounded-md px-2 py-1.5 text-slate-700"
+            className="h-8 text-xs bg-white border border-gray-300 rounded-md px-2 text-slate-700"
           >
             {[25, 50, 100].map((size) => (
               <option key={size} value={size}>
@@ -238,7 +178,7 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
             type="button"
             onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
             disabled={currentPage === 1}
-            className="text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-8 inline-flex items-center text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isEs ? 'Anterior' : 'Prev'}
           </button>
@@ -251,7 +191,7 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
             type="button"
             onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
             disabled={currentPage >= totalPages}
-            className="text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-8 inline-flex items-center text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isEs ? 'Siguiente' : 'Next'}
           </button>
@@ -260,6 +200,7 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
 
       {/* Expenses Table */}
       {sortedExpenses.length > 0 ? (
+        <>
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
           <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
             <thead className="bg-gray-50 text-xs font-medium text-gray-500">
@@ -326,6 +267,32 @@ export default function ExpenseLedger({ expenses, locale = 'en' }: ExpenseLedger
             </tbody>
           </table>
         </div>
+
+        {/* Mobile pagination (below table) */}
+        <div className="sm:hidden flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+            disabled={currentPage === 1}
+            className="h-9 px-3.5 inline-flex items-center justify-center text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Anterior' : 'Prev'}
+          </button>
+
+          <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+            {isEs ? 'Página' : 'Page'} {currentPage} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+            disabled={currentPage >= totalPages}
+            className="h-9 px-3.5 inline-flex items-center justify-center text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Siguiente' : 'Next'}
+          </button>
+        </div>
+        </>
       ) : (
         <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-xs text-slate-400">
           {translations.dashboard.noOperationalExpenses}

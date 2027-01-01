@@ -5,7 +5,7 @@ import { CalendarDays } from 'lucide-react';
 import DateRangeModal, { parseDate } from '@/components/dashboard/DateRangeModal';
 
 type ReportType = 'revenue' | 'expenses' | 'jobs' | 'customers' | 'estimates' | 'schedule';
-type PeriodType = '30d' | 'quarter' | 'year' | 'custom';
+type PeriodType = 'month' | '30d' | 'quarter' | 'year' | 'last_year' | 'all' | 'custom';
 
 interface PrintReportFiltersProps {
   reportTypes: ReportType[];

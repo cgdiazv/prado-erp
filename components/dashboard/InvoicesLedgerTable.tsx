@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { markInvoiceAsPaid, sendInvoiceOverdueReminderAction } from '@/app/actions';
 import { getTranslations } from '@/lib/translations';
 import { formatCurrency, normalizeCurrencyCode } from '@/lib/currency';
-import { AlertCircle, CheckCircle2, Filter, Plus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Plus } from 'lucide-react';
 import EditInvoiceModal from './EditInvoiceModal';
 import InvoiceRowActions from './InvoiceRowActions';
 
@@ -218,77 +218,80 @@ export default function InvoicesLedgerTable({
       )}
 
       {/* Filter tabs + pagination */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3 sm:mb-6 md:mb-3">
-        {/* Filter dropdown */}
-        <div className="relative inline-flex items-center">
-          <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
-            <Filter className="w-3.5 h-3.5" />
-          </div>
-          <select
-            id="invoices-status-filter"
-            aria-label={isEs ? 'Filtro por estado de factura' : 'Filter by invoice status'}
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value as FilterType);
-              setCurrentPage(1);
-            }}
-            className="text-xs bg-white border border-gray-300 rounded-md pl-8 pr-7 py-1.5 text-slate-700 font-semibold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition cursor-pointer appearance-none"
-          >
-            {filters.map(({ key, label }) => (
-              <option key={key} value={key}>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between mb-3 sm:mb-4 md:mb-3">
+        {/* Status filter toggle buttons */}
+        <div
+          role="group"
+          aria-label={isEs ? 'Filtro por estado de factura' : 'Filter by invoice status'}
+          className="grid grid-cols-3 w-full sm:inline-flex sm:w-fit items-center gap-1 sm:gap-0.5 bg-slate-100 p-1 sm:p-0.5 rounded-lg border border-slate-200/80 shrink-0"
+        >
+          {filters.map(({ key, label }) => {
+            const isActive = filter === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => {
+                  setFilter(key);
+                  setCurrentPage(1);
+                }}
+                className={`h-8 sm:h-7 px-2 sm:px-3 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center justify-center ${
+                  isActive
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
                 {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Desktop pagination */}
+        <div className="hidden sm:flex items-center gap-2 sm:ml-auto">
+          <label htmlFor="invoices-page-size" className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+            {isEs ? 'Registros por pagina' : 'Rows per page'}
+          </label>
+          <select
+            id="invoices-page-size"
+            value={pageSize}
+            onChange={(event) => setPageSize(Number(event.target.value))}
+            className="h-8 text-xs bg-white border border-gray-300 rounded-md px-2 text-slate-700"
+          >
+            {[25, 50, 100].map((size) => (
+              <option key={size} value={size}>
+                {size}
               </option>
             ))}
           </select>
-          <div className="absolute inset-y-0 right-0 pr-2 flex items-center pointer-events-none text-slate-400">
-            <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
-              <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" fillRule="evenodd" />
-            </svg>
-          </div>
-        </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:ml-auto w-full sm:w-auto">
-          <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap sm:flex-nowrap">
-            <label htmlFor="invoices-page-size" className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              {isEs ? 'Registros por pagina' : 'Rows per page'}
-            </label>
-            <select
-              id="invoices-page-size"
-              value={pageSize}
-              onChange={(event) => setPageSize(Number(event.target.value))}
-              className="text-xs bg-white border border-gray-300 rounded-md px-2 py-1.5 text-slate-700"
-            >
-              {[25, 50, 100].map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+            disabled={currentPage === 1}
+            className="h-8 inline-flex items-center text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Anterior' : 'Prev'}
+          </button>
 
-            <button
-              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-              className="text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isEs ? 'Anterior' : 'Prev'}
-            </button>
+          <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+            {isEs ? 'Pagina' : 'Page'} {currentPage} / {totalPages}
+          </span>
 
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              {isEs ? 'Pagina' : 'Page'} {currentPage} / {totalPages}
-            </span>
-
-            <button
-              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-              disabled={currentPage >= totalPages}
-              className="text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isEs ? 'Siguiente' : 'Next'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+            disabled={currentPage >= totalPages}
+            className="h-8 inline-flex items-center text-xs font-semibold text-slate-700 border border-gray-300 rounded-md px-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Siguiente' : 'Next'}
+          </button>
         </div>
       </div>
 
       {sortedInvoices.length > 0 ? (
+        <>
         <div className="overflow-x-auto rounded-lg border border-gray-200">
           <table className="min-w-full divide-y divide-gray-200 text-left text-sm whitespace-nowrap">
             <thead className="bg-gray-50 text-xs font-medium text-gray-500">
@@ -418,6 +421,32 @@ export default function InvoicesLedgerTable({
             </tbody>
           </table>
         </div>
+
+        {/* Mobile pagination (below table) */}
+        <div className="sm:hidden mt-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+            disabled={currentPage === 1}
+            className="h-9 px-3.5 inline-flex items-center justify-center text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Anterior' : 'Prev'}
+          </button>
+
+          <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
+            {isEs ? 'Página' : 'Page'} {currentPage} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+            disabled={currentPage >= totalPages}
+            className="h-9 px-3.5 inline-flex items-center justify-center text-xs font-semibold text-slate-700 bg-white border border-gray-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isEs ? 'Siguiente' : 'Next'}
+          </button>
+        </div>
+        </>
       ) : (
         <p className="text-gray-400 text-xs italic text-center py-4">{translations.dashboard.noStatements}</p>
       )}

@@ -747,7 +747,7 @@ export default function RouteEngine({
       </div>
 
       {/* Horizontal Tabs Navigation (matching Operations Settings & Customer Details) */}
-      <div className="border-b border-slate-200">
+      <div className="border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <nav
           className="flex items-center space-x-8 -mb-px overflow-x-auto no-scrollbar"
           role="tablist"
@@ -794,6 +794,100 @@ export default function RouteEngine({
             );
           })}
         </nav>
+
+        {activeTab === 'unassigned' && (
+          <div className="flex items-center justify-start sm:justify-end gap-2.5 pb-2 shrink-0">
+            {/* Grid / List View Toggle */}
+            <div
+              className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200/80"
+              role="group"
+              aria-label={isEs ? 'Cambiar vista de trabajos sin asignar' : 'Switch unassigned jobs view'}
+            >
+              <button
+                type="button"
+                onClick={() => handleUnassignedViewChange('grid')}
+                aria-pressed={unassignedViewMode === 'grid'}
+                title={isEs ? 'Vista en cuadrícula' : 'Grid view'}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  unassignedViewMode === 'grid'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>{isEs ? 'Cuadrícula' : 'Grid'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleUnassignedViewChange('list')}
+                aria-pressed={unassignedViewMode === 'list'}
+                title={isEs ? 'Vista en tabla / lista' : 'List / table view'}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  unassignedViewMode === 'list'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>{isEs ? 'Lista' : 'List'}</span>
+              </button>
+            </div>
+
+            {trueUnassignedIds.length > 0 && routeTrucks.length > 0 && (
+              <button
+                type="button"
+                onClick={autoAssignAllUnassigned}
+                disabled={optimizing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 hover:border-emerald-400 transition shadow-2xs cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-emerald-600">
+                  <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clipRule="evenodd" />
+                </svg>
+                <span>{isEs ? 'Auto-asignar todos' : 'Auto-Assign All'}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'routes' && (
+          <div className="flex items-center justify-start sm:justify-end gap-2.5 pb-2 shrink-0">
+            {/* Grid / List View Toggle */}
+            <div
+              className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200/80"
+              role="group"
+              aria-label={isEs ? 'Cambiar vista de trabajos asignados' : 'Switch assigned jobs view'}
+            >
+              <button
+                type="button"
+                onClick={() => handleAssignedViewChange('grid')}
+                aria-pressed={assignedViewMode === 'grid'}
+                title={isEs ? 'Vista en cuadrícula' : 'Grid view'}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  assignedViewMode === 'grid'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>{isEs ? 'Cuadrícula' : 'Grid'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAssignedViewChange('list')}
+                aria-pressed={assignedViewMode === 'list'}
+                title={isEs ? 'Vista en tabla / lista' : 'List / table view'}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  assignedViewMode === 'list'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>{isEs ? 'Lista' : 'List'}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Tab Panels */}
@@ -841,58 +935,6 @@ export default function RouteEngine({
           aria-labelledby="tab-unassigned"
           className="space-y-4"
         >
-          <div className="flex items-center justify-end gap-2.5">
-            {/* Grid / List View Toggle */}
-              <div
-                className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200/80"
-                role="group"
-                aria-label={isEs ? 'Cambiar vista de trabajos sin asignar' : 'Switch unassigned jobs view'}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleUnassignedViewChange('grid')}
-                  aria-pressed={unassignedViewMode === 'grid'}
-                  title={isEs ? 'Vista en cuadrícula' : 'Grid view'}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    unassignedViewMode === 'grid'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>{isEs ? 'Cuadrícula' : 'Grid'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleUnassignedViewChange('list')}
-                  aria-pressed={unassignedViewMode === 'list'}
-                  title={isEs ? 'Vista en tabla / lista' : 'List / table view'}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    unassignedViewMode === 'list'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <List className="w-3.5 h-3.5" />
-                  <span>{isEs ? 'Lista' : 'List'}</span>
-                </button>
-              </div>
-
-              {trueUnassignedIds.length > 0 && routeTrucks.length > 0 && (
-                <button
-                  type="button"
-                  onClick={autoAssignAllUnassigned}
-                  disabled={optimizing}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 hover:border-emerald-400 transition shadow-2xs cursor-pointer"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5 text-emerald-600">
-                    <path fillRule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clipRule="evenodd" />
-                  </svg>
-                  <span>{isEs ? 'Auto-asignar todos' : 'Auto-Assign All'}</span>
-                </button>
-              )}
-          </div>
-
           {/* Missing coordinates notice */}
           {missingGeoCount > 0 && (
             <div className="flex items-center gap-2 p-3 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 text-xs">
@@ -1145,44 +1187,6 @@ export default function RouteEngine({
           aria-labelledby="tab-routes"
           className="space-y-4"
         >
-          <div className="flex items-center justify-end gap-2.5">
-            {/* Grid / List View Toggle */}
-              <div
-                className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200/80"
-                role="group"
-                aria-label={isEs ? 'Cambiar vista de trabajos asignados' : 'Switch assigned jobs view'}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleAssignedViewChange('grid')}
-                  aria-pressed={assignedViewMode === 'grid'}
-                  title={isEs ? 'Vista en cuadrícula' : 'Grid view'}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    assignedViewMode === 'grid'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                  <span>{isEs ? 'Cuadrícula' : 'Grid'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleAssignedViewChange('list')}
-                  aria-pressed={assignedViewMode === 'list'}
-                  title={isEs ? 'Vista en tabla / lista' : 'List / table view'}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    assignedViewMode === 'list'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <List className="w-3.5 h-3.5" />
-                  <span>{isEs ? 'Lista' : 'List'}</span>
-                </button>
-              </div>
-          </div>
-
           {/* Overloaded vehicles warning */}
           {overloadedTrucks.length > 0 && (
             <div className="flex items-center gap-2 p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs">

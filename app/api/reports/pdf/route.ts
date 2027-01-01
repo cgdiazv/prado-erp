@@ -3,10 +3,10 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { createClient } from '@/lib/supabaseServer';
 
 type ReportType = 'revenue' | 'expenses' | 'jobs' | 'customers' | 'estimates' | 'schedule';
-type PeriodType = '30d' | 'quarter' | 'year' | 'custom';
+type PeriodType = 'month' | '30d' | 'quarter' | 'year' | 'last_year' | 'all' | 'custom';
 
 const REPORT_TYPES: ReportType[] = ['revenue', 'expenses', 'jobs', 'customers', 'estimates', 'schedule'];
-const PERIOD_TYPES: PeriodType[] = ['30d', 'quarter', 'year', 'custom'];
+const PERIOD_TYPES: PeriodType[] = ['month', '30d', 'quarter', 'year', 'last_year', 'all', 'custom'];
 
 function isReportType(value: string | null): value is ReportType {
   return !!value && REPORT_TYPES.includes(value as ReportType);
@@ -21,19 +21,42 @@ function isDateInput(value: string | null): value is string {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-function toPeriodStart(period: Exclude<PeriodType, 'custom'>): Date {
+function toPeriodBounds(period: Exclude<PeriodType, 'custom' | 'all'>): { start: Date; end: Date } {
   const now = new Date();
+
+  if (period === 'month') {
+    return {
+      start: new Date(now.getFullYear(), now.getMonth(), 1),
+      end: now,
+    };
+  }
 
   if (period === 'quarter') {
     const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
-    return new Date(now.getFullYear(), quarterStartMonth, 1);
+    return {
+      start: new Date(now.getFullYear(), quarterStartMonth, 1),
+      end: now,
+    };
   }
 
   if (period === 'year') {
-    return new Date(now.getFullYear(), 0, 1);
+    return {
+      start: new Date(now.getFullYear(), 0, 1),
+      end: now,
+    };
   }
 
-  return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  if (period === 'last_year') {
+    return {
+      start: new Date(now.getFullYear() - 1, 0, 1),
+      end: new Date(now.getFullYear() - 1, 11, 31),
+    };
+  }
+
+  return {
+    start: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000),
+    end: now,
+  };
 }
 
 function formatCurrency(value: number) {
@@ -81,15 +104,17 @@ export async function GET(request: Request) {
 
     const selectedReport: ReportType = isReportType(reportParam) ? reportParam : 'revenue';
     const selectedPeriod: PeriodType = isPeriodType(periodParam) ? periodParam : '30d';
+    const isAllTime = selectedPeriod === 'all';
 
-    const fallbackStart = toPeriodStart(selectedPeriod === 'custom' ? '30d' : selectedPeriod);
-    const today = new Date();
+    const fallbackBounds = toPeriodBounds(
+      selectedPeriod === 'custom' || selectedPeriod === 'all' ? '30d' : selectedPeriod
+    );
 
     const startParam = searchParams.get('start');
     const endParam = searchParams.get('end');
 
-    const selectedStartDate = isDateInput(startParam) ? new Date(`${startParam}T00:00:00`) : fallbackStart;
-    const selectedEndDate = isDateInput(endParam) ? new Date(`${endParam}T23:59:59.999`) : today;
+    const selectedStartDate = isDateInput(startParam) ? new Date(`${startParam}T00:00:00`) : fallbackBounds.start;
+    const selectedEndDate = isDateInput(endParam) ? new Date(`${endParam}T23:59:59.999`) : fallbackBounds.end;
 
     const hasValidCustomRange =
       selectedPeriod === 'custom' &&
@@ -97,8 +122,8 @@ export async function GET(request: Request) {
       isDateInput(endParam) &&
       selectedStartDate.getTime() <= selectedEndDate.getTime();
 
-    const effectiveStartDate = hasValidCustomRange ? selectedStartDate : fallbackStart;
-    const effectiveEndDate = hasValidCustomRange ? selectedEndDate : today;
+    const effectiveStartDate = hasValidCustomRange ? selectedStartDate : fallbackBounds.start;
+    const effectiveEndDate = hasValidCustomRange ? selectedEndDate : fallbackBounds.end;
 
     const rangeStart = new Date(
       effectiveStartDate.getFullYear(),
@@ -178,14 +203,15 @@ export async function GET(request: Request) {
       });
 
       const customerIds = (customers || []).map((c: any) => c.id);
+      let invoicesQuery = supabase
+        .from('invoices')
+        .select('created_at, customer_id, total_amount, status')
+        .in('customer_id', customerIds);
+      if (!isAllTime) {
+        invoicesQuery = invoicesQuery.gte('created_at', rangeStartISO).lte('created_at', rangeEndISO);
+      }
       const { data: invoices } = customerIds.length
-        ? await supabase
-            .from('invoices')
-            .select('created_at, customer_id, total_amount, status')
-            .in('customer_id', customerIds)
-            .gte('created_at', rangeStartISO)
-            .lte('created_at', rangeEndISO)
-            .order('created_at', { ascending: false })
+        ? await invoicesQuery.order('created_at', { ascending: false })
         : { data: [] as any[] };
 
       const totalRevenue = (invoices || []).reduce((sum: number, inv: any) => sum + Number(inv.total_amount || 0), 0);
@@ -212,13 +238,14 @@ export async function GET(request: Request) {
     }
 
     if (selectedReport === 'expenses') {
-      const { data: expenses } = await supabase
+      let expensesQuery = supabase
         .from('expenses')
         .select('expense_date, category, vendor, amount, jobs(job_type)')
-        .eq('organization_id', org.id)
-        .gte('expense_date', rangeStartDate)
-        .lte('expense_date', rangeEndDate)
-        .order('expense_date', { ascending: false });
+        .eq('organization_id', org.id);
+      if (!isAllTime) {
+        expensesQuery = expensesQuery.gte('expense_date', rangeStartDate).lte('expense_date', rangeEndDate);
+      }
+      const { data: expenses } = await expensesQuery.order('expense_date', { ascending: false });
 
       const totalExpenses = (expenses || []).reduce((sum: number, exp: any) => sum + Number(exp.amount || 0), 0);
       summary = [
@@ -264,14 +291,15 @@ export async function GET(request: Request) {
         });
       });
 
+      let jobsQuery = supabase
+        .from('jobs')
+        .select('scheduled_date, job_type, cost_amount, status, property_id')
+        .in('property_id', propertyIds);
+      if (!isAllTime) {
+        jobsQuery = jobsQuery.gte('scheduled_date', rangeStartDate).lte('scheduled_date', rangeEndDate);
+      }
       const { data: jobs } = propertyIds.length
-        ? await supabase
-            .from('jobs')
-            .select('scheduled_date, job_type, cost_amount, status, property_id')
-            .in('property_id', propertyIds)
-            .gte('scheduled_date', rangeStartDate)
-            .lte('scheduled_date', rangeEndDate)
-            .order('scheduled_date', { ascending: true })
+        ? await jobsQuery.order('scheduled_date', { ascending: true })
         : { data: [] as any[] };
 
       const completed = (jobs || []).filter((job: any) => job.status === 'completed').length;
@@ -315,13 +343,17 @@ export async function GET(request: Request) {
         .order('last_name', { ascending: true });
 
       const customerIds = (customers || []).map((c: any) => c.id);
+      let customerInvoicesQuery = supabase
+        .from('invoices')
+        .select('customer_id, total_amount, status, created_at')
+        .in('customer_id', customerIds);
+      if (!isAllTime) {
+        customerInvoicesQuery = customerInvoicesQuery
+          .gte('created_at', rangeStartISO)
+          .lte('created_at', rangeEndISO);
+      }
       const { data: invoices } = customerIds.length
-        ? await supabase
-            .from('invoices')
-            .select('customer_id, total_amount, status, created_at')
-            .in('customer_id', customerIds)
-            .gte('created_at', rangeStartISO)
-            .lte('created_at', rangeEndISO)
+        ? await customerInvoicesQuery
         : { data: [] as any[] };
 
       const unpaidByCustomer = new Map<string, number>();
@@ -360,13 +392,14 @@ export async function GET(request: Request) {
     }
 
     if (selectedReport === 'estimates') {
-      const { data: estimates } = await supabase
+      let estimatesQuery = supabase
         .from('estimates')
         .select('created_at, title, estimated_amount, status')
-        .eq('organization_id', org.id)
-        .gte('created_at', rangeStartISO)
-        .lte('created_at', rangeEndISO)
-        .order('created_at', { ascending: false });
+        .eq('organization_id', org.id);
+      if (!isAllTime) {
+        estimatesQuery = estimatesQuery.gte('created_at', rangeStartISO).lte('created_at', rangeEndISO);
+      }
+      const { data: estimates } = await estimatesQuery.order('created_at', { ascending: false });
 
       const approved = (estimates || []).filter((est: any) => est.status === 'approved').length;
       const conversionRate = estimates?.length ? Math.round((approved / estimates.length) * 100) : 0;
@@ -417,7 +450,13 @@ export async function GET(request: Request) {
     });
     y -= 24;
 
-    page.drawText(`${reportLabels[selectedReport]} (${rangeStartDate} to ${rangeEndDate})`, {
+    const pdfPeriodDisplay = isAllTime
+      ? lng.startsWith('es')
+        ? 'Todo el tiempo'
+        : 'All time'
+      : `${rangeStartDate} to ${rangeEndDate}`;
+
+    page.drawText(`${reportLabels[selectedReport]} (${pdfPeriodDisplay})`, {
       x: margin,
       y,
       size: 11,
